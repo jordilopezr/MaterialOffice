@@ -21,6 +21,23 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from icons_catalog import render_catalog
 from lo_paths import find_libreoffice_base, find_libreoffice_bin
+from palettes import PALETTE_ORDER, load_all_palettes
+
+
+def _wcag_luminance(hex_color: str) -> float:
+    hx = hex_color.lstrip("#")
+    channels = []
+    for idx in (0, 2, 4):
+        c = int(hx[idx : idx + 2], 16) / 255.0
+        channels.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+
+def _contrast_ratio(fg_hex: str, bg_hex: str) -> float:
+    l1 = _wcag_luminance(fg_hex)
+    l2 = _wcag_luminance(bg_hex)
+    lighter, darker = max(l1, l2), min(l1, l2)
+    return (lighter + 0.05) / (darker + 0.05)
 
 DIST_DIR = REPO_ROOT / "dist"
 OXT_PATH = DIST_DIR / "MaterialOffice-MD3.oxt"
@@ -52,11 +69,40 @@ def run_build() -> None:
     check("dist/share/setup_lo_share.py exists", (DIST_DIR / "share" / "setup_lo_share.py").is_file())
     check("dist/share/lo_paths.py exists", (DIST_DIR / "share" / "lo_paths.py").is_file())
     check("dist/share/tokens.json exists", (DIST_DIR / "share" / "tokens.json").is_file())
+    check("dist/share/palettes.json exists", (DIST_DIR / "share" / "palettes.json").is_file())
 
 
 def verify_tokens_and_oxt() -> None:
-    tokens = json.loads((REPO_ROOT / "tokens" / "md3-blue.json").read_text(encoding="utf-8"))
-    check("tokens has light & dark variants", "light" in tokens and "dark" in tokens)
+    all_palettes = load_all_palettes()
+    check(
+        "all 5 MD3 palettes load cleanly",
+        tuple(all_palettes.keys()) == PALETTE_ORDER and len(all_palettes) == 5,
+        str(list(all_palettes.keys())),
+    )
+
+    ref_light_keys = set(all_palettes["blue"]["light"].keys())
+    ref_dark_keys = set(all_palettes["blue"]["dark"].keys())
+    for name, pdata in all_palettes.items():
+        check(
+            f"palette {name} light/dark key parity",
+            set(pdata["light"].keys()) == ref_light_keys and set(pdata["dark"].keys()) == ref_dark_keys,
+        )
+        for mode in ("light", "dark"):
+            v = pdata[mode]
+            for fg_key, bg_key in (
+                ("on_primary", "primary"),
+                ("on_primary_container", "primary_container"),
+                ("on_surface", "surface_container"),
+                ("doc_text", "doc_bg"),
+            ):
+                ratio = _contrast_ratio(v[fg_key], v[bg_key])
+                check(
+                    f"palette {name}/{mode} WCAG contrast {fg_key}/{bg_key} >= 4.5 ({ratio:.2f}:1)",
+                    ratio >= 4.5,
+                    f"{v[fg_key]} on {v[bg_key]} = {ratio:.2f}:1",
+                )
+
+    tokens = all_palettes["blue"]
 
     required_entries = {
         "description.xml",
@@ -96,30 +142,47 @@ def verify_tokens_and_oxt() -> None:
             if schemes_node is not None
             else set()
         )
+        expected_schemes = {
+            pdata[mode]["scheme_name"]
+            for pdata in all_palettes.values()
+            for mode in ("light", "dark")
+        }
         check(
-            "ColorSchemes.xcu defines Light & Dark schemes",
-            {"MaterialOffice MD3 Light", "MaterialOffice MD3 Dark"}.issubset(scheme_names),
-            f"found={scheme_names}",
+            "ColorSchemes.xcu defines all 10 schemes (5 palettes x Light/Dark)",
+            expected_schemes.issubset(scheme_names) and len(scheme_names) == 10,
+            f"found={sorted(scheme_names)}",
         )
-        for key in ("light", "dark"):
-            scheme_name = tokens[key]["scheme_name"]
-            expected_accent = str(int(tokens[key]["primary_container"][1:], 16))
-            scheme_node = schemes_node.find(f"node[@oor:name='{scheme_name}']", ns)
-            accent_node = (
-                scheme_node.find("node[@oor:name='AccentColor']", ns)
-                if scheme_node is not None
-                else None
-            )
-            accent_val = (
-                accent_node.find("prop[@oor:name='Color']/value", ns).text
-                if accent_node is not None
-                else None
-            )
-            check(
-                f"ColorSchemes.xcu {scheme_name} AccentColor uses primary_container",
-                accent_val == expected_accent,
-                f"got={accent_val}, expected={expected_accent}",
-            )
+        for pdata in all_palettes.values():
+            for key in ("light", "dark"):
+                scheme_name = pdata[key]["scheme_name"]
+                expected_accent = str(int(pdata[key]["primary_container"][1:], 16))
+                expected_focus = str(int(pdata[key]["calc_focus"][1:], 16))
+                scheme_node = schemes_node.find(f"node[@oor:name='{scheme_name}']", ns)
+                accent_node = (
+                    scheme_node.find("node[@oor:name='AccentColor']", ns)
+                    if scheme_node is not None
+                    else None
+                )
+                accent_val = (
+                    accent_node.find("prop[@oor:name='Color']/value", ns).text
+                    if accent_node is not None
+                    else None
+                )
+                focus_node = (
+                    scheme_node.find("node[@oor:name='CalcCellFocus']", ns)
+                    if scheme_node is not None
+                    else None
+                )
+                focus_val = (
+                    focus_node.find("prop[@oor:name='Color']/value", ns).text
+                    if focus_node is not None
+                    else None
+                )
+                check(
+                    f"ColorSchemes.xcu {scheme_name} AccentColor & CalcCellFocus match tokens",
+                    accent_val == expected_accent and focus_val == expected_focus,
+                    f"accent={accent_val}/{expected_accent}, focus={focus_val}/{expected_focus}",
+                )
 
         toolbar_root = ET.fromstring(zf.read("registry/ToolbarMode.xcu"))
         check(
@@ -374,8 +437,9 @@ def verify_notebookbar_ui() -> None:
     try:
         home_dir = tmp_dir / "home"
         data_dir = home_dir / ".local" / "share" / "material-office"
-        (data_dir / "overrides").mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(DIST_DIR / "gtk-overrides" / "dark.css", data_dir / "overrides" / "dark.css")
+        (data_dir / "overrides" / "blue").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(DIST_DIR / "gtk-overrides" / "blue" / "dark.css", data_dir / "overrides" / "blue" / "dark.css")
+        shutil.copyfile(DIST_DIR / "share" / "palettes.json", data_dir / "palettes.json")
         shutil.copyfile(DIST_DIR / "share" / "setup_lo_share.py", data_dir / "setup_lo_share.py")
         shutil.copyfile(DIST_DIR / "share" / "lo_paths.py", data_dir / "lo_paths.py")
         shutil.copyfile(DIST_DIR / "share" / "sync_profile.py", data_dir / "sync_profile.py")
@@ -469,62 +533,68 @@ def verify_gtk3_css() -> None:
     gi.require_version("Gtk", "3.0")
     from gi.repository import Gtk
 
-    for theme_name in ("MaterialOffice-MD3-Light", "MaterialOffice-MD3-Dark"):
-        css_path = DIST_DIR / "gtk-themes" / theme_name / "gtk-3.0" / "gtk.css"
-        index_path = DIST_DIR / "gtk-themes" / theme_name / "index.theme"
-        check(f"{theme_name} index.theme exists", index_path.is_file())
-        check(f"{theme_name} gtk.css exists", css_path.is_file())
+    all_palettes = load_all_palettes()
+    for pname, pdata in all_palettes.items():
+        for mode in ("light", "dark"):
+            theme_name = pdata[mode]["gtk_theme_name"]
+            css_path = DIST_DIR / "gtk-themes" / theme_name / "gtk-3.0" / "gtk.css"
+            index_path = DIST_DIR / "gtk-themes" / theme_name / "index.theme"
+            check(f"{theme_name} index.theme exists", index_path.is_file())
+            check(f"{theme_name} gtk.css exists", css_path.is_file())
 
-        errors: list[str] = []
-        provider = Gtk.CssProvider.new()
+            errors: list[str] = []
+            provider = Gtk.CssProvider.new()
 
-        def on_parsing_error(_provider, section, err):
-            start = section.get_start_position()
-            errors.append(f"line {start.lines + 1}, col {start.line_chars + 1}: {err.message}")
+            def on_parsing_error(_provider, section, err):
+                start = section.get_start_position()
+                errors.append(f"line {start.lines + 1}, col {start.line_chars + 1}: {err.message}")
 
-        provider.connect("parsing-error", on_parsing_error)
-        try:
-            provider.load_from_path(str(css_path))
-        except Exception as exc:
-            errors.append(str(exc))
+            provider.connect("parsing-error", on_parsing_error)
+            try:
+                provider.load_from_path(str(css_path))
+            except Exception as exc:
+                errors.append(str(exc))
 
-        check(
-            f"GTK3 CssProvider validates {theme_name}/gtk.css with 0 errors",
-            len(errors) == 0,
-            "; ".join(errors[:5]),
-        )
+            check(
+                f"GTK3 CssProvider validates {theme_name}/gtk.css with 0 errors",
+                len(errors) == 0,
+                "; ".join(errors[:5]),
+            )
 
-    for mode in ("light", "dark"):
-        override_path = DIST_DIR / "gtk-overrides" / f"{mode}.css"
-        check(f"gtk-overrides/{mode}.css exists", override_path.is_file())
+            override_path = DIST_DIR / "gtk-overrides" / pname / f"{mode}.css"
+            check(f"gtk-overrides/{pname}/{mode}.css exists", override_path.is_file())
 
-        errors = []
-        provider = Gtk.CssProvider.new()
+            errors = []
+            provider = Gtk.CssProvider.new()
 
-        def on_override_error(_provider, section, err):
-            start = section.get_start_position()
-            errors.append(f"line {start.lines + 1}, col {start.line_chars + 1}: {err.message}")
+            def on_override_error(_provider, section, err):
+                start = section.get_start_position()
+                errors.append(f"line {start.lines + 1}, col {start.line_chars + 1}: {err.message}")
 
-        provider.connect("parsing-error", on_override_error)
-        try:
-            provider.load_from_path(str(override_path))
-        except Exception as exc:
-            errors.append(str(exc))
+            provider.connect("parsing-error", on_override_error)
+            try:
+                provider.load_from_path(str(override_path))
+            except Exception as exc:
+                errors.append(str(exc))
 
-        check(
-            f"GTK3 CssProvider validates gtk-overrides/{mode}.css with 0 errors",
-            len(errors) == 0,
-            "; ".join(errors[:5]),
-        )
+            check(
+                f"GTK3 CssProvider validates gtk-overrides/{pname}/{mode}.css with 0 errors",
+                len(errors) == 0,
+                "; ".join(errors[:5]),
+            )
 
 
 def verify_launcher_isolation() -> None:
     tmp_home = Path(tempfile.mkdtemp(prefix="material-office-home-"))
     try:
         overrides_dir = tmp_home / ".local" / "share" / "material-office" / "overrides"
-        overrides_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(DIST_DIR / "gtk-overrides" / "light.css", overrides_dir / "light.css")
-        shutil.copyfile(DIST_DIR / "gtk-overrides" / "dark.css", overrides_dir / "dark.css")
+        for pname in ("blue", "violet", "teal"):
+            (overrides_dir / pname).mkdir(parents=True, exist_ok=True)
+            for mode in ("light", "dark"):
+                shutil.copyfile(
+                    DIST_DIR / "gtk-overrides" / pname / f"{mode}.css",
+                    overrides_dir / pname / f"{mode}.css",
+                )
 
         real_lo_cfg = tmp_home / ".config" / "libreoffice"
         real_lo_cfg.mkdir(parents=True, exist_ok=True)
@@ -534,51 +604,56 @@ def verify_launcher_isolation() -> None:
         env.pop("XDG_CONFIG_HOME", None)
         env.pop("XDG_DATA_HOME", None)
 
-        for mode, expected_theme, expected_dark in (
-            ("light", "MaterialOffice-MD3-Light", "0"),
-            ("dark", "MaterialOffice-MD3-Dark", "1"),
+        for palette, mode, expected_theme, expected_dark in (
+            ("blue", "light", "MaterialOffice-MD3-Light", "0"),
+            ("blue", "dark", "MaterialOffice-MD3-Dark", "1"),
+            ("violet", "dark", "MaterialOffice-MD3-Violet-Dark", "1"),
+            ("teal", "light", "MaterialOffice-MD3-Teal-Light", "0"),
         ):
+            args = [str(DIST_DIR / "bin" / "material-office"), f"--{mode}", "--print-env"]
+            if palette != "blue":
+                args.extend(["--palette", palette])
             res = subprocess.run(
-                [str(DIST_DIR / "bin" / "material-office"), f"--{mode}", "--print-env"],
+                args,
                 capture_output=True,
                 text=True,
                 env=env,
             )
             check(
-                f"material-office --{mode} --print-env exits 0",
+                f"material-office --palette {palette} --{mode} --print-env exits 0",
                 res.returncode == 0,
                 res.stderr.strip(),
             )
             parsed = dict(
                 line.split("=", 1) for line in res.stdout.strip().splitlines() if "=" in line
             )
-            expected_xdg = tmp_home / ".config" / "material-office" / f"xdg-{mode}"
+            expected_xdg = tmp_home / ".config" / "material-office" / f"xdg-{palette}-{mode}"
             check(
-                f"material-office --{mode} sets GTK_THEME={expected_theme}",
-                parsed.get("GTK_THEME") == expected_theme,
+                f"material-office --palette {palette} --{mode} sets PALETTE & GTK_THEME={expected_theme}",
+                parsed.get("PALETTE") == palette and parsed.get("GTK_THEME") == expected_theme,
                 str(parsed),
             )
             check(
-                f"material-office --{mode} sets isolated XDG_CONFIG_HOME",
+                f"material-office --palette {palette} --{mode} sets isolated XDG_CONFIG_HOME",
                 Path(parsed.get("XDG_CONFIG_HOME", "")) == expected_xdg,
                 str(parsed),
             )
             gtk_css_link = expected_xdg / "gtk-3.0" / "gtk.css"
             check(
-                f"material-office --{mode} symlinks gtk.css to overrides/{mode}.css",
+                f"material-office --palette {palette} --{mode} symlinks gtk.css to overrides/{palette}/{mode}.css",
                 gtk_css_link.is_symlink()
-                and gtk_css_link.resolve() == (overrides_dir / f"{mode}.css").resolve(),
+                and gtk_css_link.resolve() == (overrides_dir / palette / f"{mode}.css").resolve(),
                 str(gtk_css_link),
             )
             lo_link = expected_xdg / "libreoffice"
             check(
-                f"material-office --{mode} symlinks libreoffice profile dir",
+                f"material-office --palette {palette} --{mode} symlinks libreoffice profile dir",
                 lo_link.is_symlink() and lo_link.resolve() == real_lo_cfg.resolve(),
                 str(lo_link),
             )
             settings_ini = (expected_xdg / "gtk-3.0" / "settings.ini").read_text(encoding="utf-8")
             check(
-                f"material-office --{mode} sets gtk-application-prefer-dark-theme={expected_dark}",
+                f"material-office --palette {palette} --{mode} sets gtk-application-prefer-dark-theme={expected_dark}",
                 f"gtk-application-prefer-dark-theme={expected_dark}" in settings_ini,
                 settings_ini,
             )
@@ -698,11 +773,16 @@ def verify_profile_sync() -> None:
         # 4. Verify launcher flag reordering (--calc --dark) & --no-sync
         home_dir = tmp_dir / "home"
         data_dir = home_dir / ".local" / "share" / "material-office"
-        (data_dir / "overrides").mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(DIST_DIR / "gtk-overrides" / "light.css", data_dir / "overrides" / "light.css")
-        shutil.copyfile(DIST_DIR / "gtk-overrides" / "dark.css", data_dir / "overrides" / "dark.css")
+        for pname in ("blue", "violet", "teal"):
+            (data_dir / "overrides" / pname).mkdir(parents=True, exist_ok=True)
+            for mode in ("light", "dark"):
+                shutil.copyfile(
+                    DIST_DIR / "gtk-overrides" / pname / f"{mode}.css",
+                    data_dir / "overrides" / pname / f"{mode}.css",
+                )
         shutil.copyfile(sync_script, data_dir / "sync_profile.py")
         shutil.copyfile(tokens_file, data_dir / "tokens.json")
+        shutil.copyfile(DIST_DIR / "share" / "palettes.json", data_dir / "palettes.json")
 
         l_env = os.environ.copy()
         l_env["HOME"] = str(home_dir)
@@ -749,6 +829,23 @@ def verify_profile_sync() -> None:
             home_props_after.get(("/org.openoffice.Office.UI/ColorScheme", "CurrentColorScheme")) == "MaterialOffice MD3 Dark",
             str(home_props_after),
         )
+
+        # 5. Verify runtime palette switching writes exact Violet Dark & Teal Light schemes
+        for pal, mode, exp_scheme in (
+            ("violet", "dark", "MaterialOffice MD3 Violet Dark"),
+            ("teal", "light", "MaterialOffice MD3 Teal Light"),
+        ):
+            r_pal = subprocess.run(
+                [str(DIST_DIR / "bin" / "material-office"), "--palette", pal, f"--{mode}", "--print-env"],
+                capture_output=True, text=True, env=l_env,
+            )
+            check(f"material-office --palette {pal} --{mode} sync exits 0", r_pal.returncode == 0, r_pal.stderr.strip())
+            pal_props = _read_reg_props(home_reg)
+            check(
+                f"material-office --palette {pal} --{mode} wrote {exp_scheme}",
+                pal_props.get(("/org.openoffice.Office.UI/ColorScheme", "CurrentColorScheme")) == exp_scheme,
+                str(pal_props),
+            )
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -765,6 +862,38 @@ def verify_shell_scripts() -> None:
         text=True,
     )
     check("material-office-launch --help-material-office exits 0", help_res.returncode == 0, help_res.stderr)
+
+    for cmd, label in (
+        (["bash", str(REPO_ROOT / "scripts" / "material-office-launch"), "--list-palettes"], "material-office-launch --list-palettes exits 0"),
+        (["bash", str(REPO_ROOT / "install.sh"), "--list-palettes"], "install.sh --list-palettes exits 0"),
+        (["bash", str(REPO_ROOT / "install.sh"), "--palette", "green", "--dry-run"], "install.sh --palette green --dry-run exits 0"),
+    ):
+        res = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+        check(label, res.returncode == 0, res.stderr.strip() or res.stdout.strip())
+
+    # Verify build.py --palette teal injects Teal accents into Icons OXT SVGs, then restore default blue
+    teal_build = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "build.py"), "--palette", "teal"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    check("build.py --palette teal exits 0", teal_build.returncode == 0, teal_build.stderr.strip())
+    with zipfile.ZipFile(ICONS_OXT_PATH, "r") as zf:
+        with zipfile.ZipFile(io.BytesIO(zf.read("iconsets/images_materialoffice_md3_svg.zip")), "r") as lzf:
+            light_svg_hit = any(b"#006A6A" in lzf.read(n) for n in lzf.namelist() if n.startswith("cmd/lc_"))
+        with zipfile.ZipFile(io.BytesIO(zf.read("iconsets/images_materialoffice_md3_dark_svg.zip")), "r") as dzf:
+            dark_svg_hit = any(b"#6AD8D6" in dzf.read(n) for n in dzf.namelist() if n.startswith("cmd/lc_"))
+    check("build.py --palette teal tints light SVG icons with #006A6A", light_svg_hit)
+    check("build.py --palette teal tints dark SVG icons with #6AD8D6", dark_svg_hit)
+
+    restore_blue = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "build.py"), "--palette", "blue"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    check("build.py --palette blue restore exits 0", restore_blue.returncode == 0, restore_blue.stderr.strip())
 
     for rel in ("install.sh", "uninstall.sh"):
         res = subprocess.run(

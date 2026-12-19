@@ -74,9 +74,13 @@ else
 fi
 
 echo "==> Quitando temas GTK3..."
+shopt -s nullglob
+MO_THEMES=("$THEMES_DEST"/MaterialOffice-MD3-*)
+shopt -u nullglob
+if [[ ${#MO_THEMES[@]} -gt 0 ]]; then
+  run_cmd rm -rf "${MO_THEMES[@]}"
+fi
 run_cmd rm -rf \
-  "$THEMES_DEST/MaterialOffice-MD3-Light" \
-  "$THEMES_DEST/MaterialOffice-MD3-Dark" \
   "$THEMES_DEST/LibreTheme-MD3-Light" \
   "$THEMES_DEST/LibreTheme-MD3-Dark"
 

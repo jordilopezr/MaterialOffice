@@ -21,21 +21,77 @@ XS_NS = "http://www.w3.org/2001/XMLSchema"
 XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
 
 DEFAULT_TOKENS = {
-    "light": {
-        "scheme_name": "MaterialOffice MD3 Light",
-        "icon_style": "materialoffice_md3_svg",
+    "blue": {
+        "light": {
+            "scheme_name": "MaterialOffice MD3 Light",
+            "icon_style": "materialoffice_md3_svg",
+        },
+        "dark": {
+            "scheme_name": "MaterialOffice MD3 Dark",
+            "icon_style": "materialoffice_md3_dark_svg",
+        },
     },
-    "dark": {
-        "scheme_name": "MaterialOffice MD3 Dark",
-        "icon_style": "materialoffice_md3_dark_svg",
+    "teal": {
+        "light": {
+            "scheme_name": "MaterialOffice MD3 Teal Light",
+            "icon_style": "materialoffice_md3_svg",
+        },
+        "dark": {
+            "scheme_name": "MaterialOffice MD3 Teal Dark",
+            "icon_style": "materialoffice_md3_dark_svg",
+        },
+    },
+    "violet": {
+        "light": {
+            "scheme_name": "MaterialOffice MD3 Violet Light",
+            "icon_style": "materialoffice_md3_svg",
+        },
+        "dark": {
+            "scheme_name": "MaterialOffice MD3 Violet Dark",
+            "icon_style": "materialoffice_md3_dark_svg",
+        },
+    },
+    "green": {
+        "light": {
+            "scheme_name": "MaterialOffice MD3 Green Light",
+            "icon_style": "materialoffice_md3_svg",
+        },
+        "dark": {
+            "scheme_name": "MaterialOffice MD3 Green Dark",
+            "icon_style": "materialoffice_md3_dark_svg",
+        },
+    },
+    "graphite": {
+        "light": {
+            "scheme_name": "MaterialOffice MD3 Graphite Light",
+            "icon_style": "materialoffice_md3_svg",
+        },
+        "dark": {
+            "scheme_name": "MaterialOffice MD3 Graphite Dark",
+            "icon_style": "materialoffice_md3_dark_svg",
+        },
     },
 }
 
 
-def load_mode_settings(mode: str, tokens_path: Path | None) -> tuple[str, str, str]:
-    scheme_name = DEFAULT_TOKENS[mode]["scheme_name"]
-    icon_style = DEFAULT_TOKENS[mode]["icon_style"]
-    if tokens_path is not None and tokens_path.is_file():
+def load_mode_settings(
+    mode: str,
+    palette: str = "blue",
+    tokens_path: Path | None = None,
+    palettes_path: Path | None = None,
+) -> tuple[str, str, str]:
+    fallback = DEFAULT_TOKENS.get(palette, DEFAULT_TOKENS["blue"])[mode]
+    scheme_name = fallback["scheme_name"]
+    icon_style = fallback["icon_style"]
+    if palettes_path is not None and palettes_path.is_file():
+        palettes = json.loads(palettes_path.read_text(encoding="utf-8"))
+        variant = palettes.get(palette, {}).get(mode, {})
+        if variant:
+            scheme_name = variant.get("scheme_name", scheme_name)
+            icon_style = variant.get("icon_style", icon_style)
+            appearance_code = "1" if mode == "light" else "2"
+            return scheme_name, appearance_code, icon_style
+    if tokens_path is not None and tokens_path.is_file() and palette == "blue":
         data = json.loads(tokens_path.read_text(encoding="utf-8"))
         variant = data.get(mode, {})
         scheme_name = variant.get("scheme_name", scheme_name)
@@ -104,13 +160,21 @@ def upsert_item(root: ET.Element, oor_path: str, prop_name: str, value: str) -> 
         root.append(make_item(oor_path, prop_name, value))
 
 
-def sync_profile(mode: str, profile_dir: Path, tokens_path: Path | None) -> Path:
+def sync_profile(
+    mode: str,
+    profile_dir: Path,
+    tokens_path: Path | None,
+    palette: str = "blue",
+    palettes_path: Path | None = None,
+) -> Path:
     user_dir = profile_dir / "user"
     user_dir.mkdir(parents=True, exist_ok=True)
     reg_path = user_dir / "registrymodifications.xcu"
     bak_path = user_dir / "registrymodifications.xcu.materialoffice.bak"
 
-    scheme_name, appearance_code, icon_style = load_mode_settings(mode, tokens_path)
+    scheme_name, appearance_code, icon_style = load_mode_settings(
+        mode, palette=palette, tokens_path=tokens_path, palettes_path=palettes_path
+    )
     targets = [
         ("/org.openoffice.Office.UI/ColorScheme", "CurrentColorScheme", scheme_name),
         ("/org.openoffice.Office.Common/Appearance", "LibreOfficeTheme", "1"),
@@ -172,11 +236,13 @@ def default_profile_dir() -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sync LibreOffice appearance with MaterialOffice mode.")
     parser.add_argument("--mode", choices=("light", "dark"), required=True)
+    parser.add_argument("--palette", choices=tuple(DEFAULT_TOKENS.keys()), default="blue")
     parser.add_argument("--profile-dir", type=Path, default=default_profile_dir())
     parser.add_argument("--tokens", type=Path, default=None)
+    parser.add_argument("--palettes", type=Path, default=None)
     args = parser.parse_args()
 
-    sync_profile(args.mode, args.profile_dir, args.tokens)
+    sync_profile(args.mode, args.profile_dir, args.tokens, palette=args.palette, palettes_path=args.palettes)
 
 
 if __name__ == "__main__":

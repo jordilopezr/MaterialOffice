@@ -1,7 +1,9 @@
 {
   "meta": {
     "name": "MaterialOffice MD3",
-    "version": "0.5.0",
+    "version": "0.6.0",
+    "palette": "blue",
+    "palette_label": "Blue",
     "identifier": "org.materialoffice.md3",
     "author": "Jordi Lopez Reyes"
   },

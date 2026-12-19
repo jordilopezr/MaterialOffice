@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build MaterialOffice Material Design 3 artifacts from tokens/md3-blue.json."""
+"""Build MaterialOffice Material Design 3 artifacts across all 5 MD3 palettes."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -18,9 +19,14 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from build_icons import build_icons_oxt
 from build_notebookbar import build_notebookbars
+from palettes import (
+    DEFAULT_PALETTE,
+    PALETTE_ORDER,
+    build_palettes_manifest,
+    load_all_palettes,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-TOKENS_PATH = REPO_ROOT / "tokens" / "md3-blue.json"
 CSS_TEMPLATE_PATH = REPO_ROOT / "src" / "gtk3" / "md3-base.css.tmpl"
 OVERRIDE_TEMPLATE_PATH = REPO_ROOT / "src" / "gtk3" / "md3-override.css.tmpl"
 OXT_SRC_DIR = REPO_ROOT / "src" / "oxt"
@@ -57,37 +63,47 @@ def build_index_theme(theme_name: str, display_name: str, comment: str) -> str:
     )
 
 
-def build_gtk_themes(tokens: dict) -> None:
+def build_gtk_themes(all_palettes: dict[str, dict]) -> int:
     tmpl = string.Template(CSS_TEMPLATE_PATH.read_text(encoding="utf-8"))
     themes_root = DIST_DIR / "gtk-themes"
     themes_root.mkdir(parents=True, exist_ok=True)
+    built = 0
 
-    variants = [
-        ("light", "MaterialOffice MD3 Light", "Material Design 3 Light theme for LibreOffice (GTK3)"),
-        ("dark", "MaterialOffice MD3 Dark", "Material Design 3 Dark theme for LibreOffice (GTK3)"),
-    ]
-    for key, display_name, comment in variants:
-        variant = tokens[key]
-        theme_name = variant["gtk_theme_name"]
-        theme_dir = themes_root / theme_name
-        gtk3_dir = theme_dir / "gtk-3.0"
-        gtk3_dir.mkdir(parents=True, exist_ok=True)
+    for name, tokens in all_palettes.items():
+        label = tokens.get("meta", {}).get("palette_label", name.capitalize())
+        for key, mode_label in (("light", "Light"), ("dark", "Dark")):
+            variant = tokens[key]
+            theme_name = variant["gtk_theme_name"]
+            theme_dir = themes_root / theme_name
+            gtk3_dir = theme_dir / "gtk-3.0"
+            gtk3_dir.mkdir(parents=True, exist_ok=True)
 
-        css_content = tmpl.substitute(variant)
-        (gtk3_dir / "gtk.css").write_text(css_content, encoding="utf-8")
-        (theme_dir / "index.theme").write_text(
-            build_index_theme(theme_name, display_name, comment),
-            encoding="utf-8",
-        )
+            display_name = variant["scheme_name"]
+            comment = f"Material Design 3 {label} ({mode_label}) theme for LibreOffice (GTK3)"
+            css_content = tmpl.substitute(variant)
+            (gtk3_dir / "gtk.css").write_text(css_content, encoding="utf-8")
+            (theme_dir / "index.theme").write_text(
+                build_index_theme(theme_name, display_name, comment),
+                encoding="utf-8",
+            )
+            built += 1
+    return built
 
 
-def build_gtk_overrides(tokens: dict) -> None:
+def build_gtk_overrides(all_palettes: dict[str, dict]) -> int:
     tmpl = string.Template(OVERRIDE_TEMPLATE_PATH.read_text(encoding="utf-8"))
     overrides_root = DIST_DIR / "gtk-overrides"
     overrides_root.mkdir(parents=True, exist_ok=True)
-    for key in ("light", "dark"):
-        css_content = tmpl.substitute(tokens[key])
-        (overrides_root / f"{key}.css").write_text(css_content, encoding="utf-8")
+    built = 0
+
+    for name, tokens in all_palettes.items():
+        palette_dir = overrides_root / name
+        palette_dir.mkdir(parents=True, exist_ok=True)
+        for key in ("light", "dark"):
+            css_content = tmpl.substitute(tokens[key])
+            (palette_dir / f"{key}.css").write_text(css_content, encoding="utf-8")
+            built += 1
+    return built
 
 
 def _color_node(name: str, hex_value: str, visible: bool | None = None) -> str:
@@ -162,10 +178,13 @@ def _build_scheme_xml(v: dict) -> str:
     )
 
 
-def build_color_schemes_xcu(tokens: dict) -> str:
-    default_scheme = escape(tokens["light"]["scheme_name"])
-    light_xml = _build_scheme_xml(tokens["light"])
-    dark_xml = _build_scheme_xml(tokens["dark"])
+def build_color_schemes_xcu(all_palettes: dict[str, dict], default_palette: str) -> str:
+    default_scheme = escape(all_palettes[default_palette]["light"]["scheme_name"])
+    schemes_xml_parts: list[str] = []
+    for tokens in all_palettes.values():
+        schemes_xml_parts.append(_build_scheme_xml(tokens["light"]))
+        schemes_xml_parts.append(_build_scheme_xml(tokens["dark"]))
+    schemes_xml = "\n".join(schemes_xml_parts)
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<oor:component-data xmlns:oor="http://openoffice.org/2001/registry"\n'
@@ -177,8 +196,7 @@ def build_color_schemes_xcu(tokens: dict) -> str:
         f"      <value>{default_scheme}</value>\n"
         "    </prop>\n"
         '    <node oor:name="ColorSchemes">\n'
-        f"{light_xml}\n"
-        f"{dark_xml}\n"
+        f"{schemes_xml}\n"
         "    </node>\n"
         "  </node>\n"
         "</oor:component-data>\n"
@@ -243,11 +261,11 @@ def _add_zip_bytes(zf: zipfile.ZipFile, arcname: str, data: bytes) -> None:
     zf.writestr(info, data)
 
 
-def build_oxt(tokens: dict) -> Path:
+def build_oxt(all_palettes: dict[str, dict], default_palette: str) -> Path:
     oxt_path = DIST_DIR / "MaterialOffice-MD3.oxt"
     desc_bytes = (OXT_SRC_DIR / "description.xml").read_bytes()
     manifest_bytes = (OXT_SRC_DIR / "META-INF" / "manifest.xml").read_bytes()
-    colors_bytes = build_color_schemes_xcu(tokens).encode("utf-8")
+    colors_bytes = build_color_schemes_xcu(all_palettes, default_palette).encode("utf-8")
     toolbar_bytes = build_toolbar_mode_xcu().encode("utf-8")
     common_bytes = build_common_xcu().encode("utf-8")
 
@@ -270,18 +288,32 @@ def build_launcher() -> Path:
     return dest
 
 
-def build_share() -> Path:
+def build_share(all_palettes: dict[str, dict], selected_palette: str) -> Path:
     share_dir = DIST_DIR / "share"
     share_dir.mkdir(parents=True, exist_ok=True)
+
     sync_dest = share_dir / "sync_profile.py"
     shutil.copyfile(SYNC_SRC_PATH, sync_dest)
     os.chmod(sync_dest, 0o755)
+
     tokens_dest = share_dir / "tokens.json"
-    shutil.copyfile(TOKENS_PATH, tokens_dest)
+    tokens_dest.write_text(
+        json.dumps(all_palettes[selected_palette], indent=2) + "\n",
+        encoding="utf-8",
+    )
     os.chmod(tokens_dest, 0o644)
+
+    palettes_dest = share_dir / "palettes.json"
+    palettes_dest.write_text(
+        json.dumps(build_palettes_manifest(all_palettes), indent=2) + "\n",
+        encoding="utf-8",
+    )
+    os.chmod(palettes_dest, 0o644)
+
     setup_share_dest = share_dir / "setup_lo_share.py"
     shutil.copyfile(SETUP_SHARE_SRC_PATH, setup_share_dest)
     os.chmod(setup_share_dest, 0o755)
+
     lo_paths_dest = share_dir / "lo_paths.py"
     shutil.copyfile(LO_PATHS_SRC_PATH, lo_paths_dest)
     os.chmod(lo_paths_dest, 0o644)
@@ -289,24 +321,48 @@ def build_share() -> Path:
 
 
 def main() -> None:
-    tokens = json.loads(TOKENS_PATH.read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser(description="Build MaterialOffice MD3 artifacts.")
+    parser.add_argument(
+        "--palette",
+        choices=PALETTE_ORDER,
+        default=DEFAULT_PALETTE,
+        help="Default palette for CurrentColorScheme and SVG icon accents (default: blue)",
+    )
+    parser.add_argument(
+        "--list-palettes",
+        action="store_true",
+        help="List available MD3 color palettes and exit",
+    )
+    args = parser.parse_args()
+
+    all_palettes = load_all_palettes()
+    if args.list_palettes:
+        for name, tokens in all_palettes.items():
+            label = tokens.get("meta", {}).get("palette_label", name.capitalize())
+            light_p = tokens["light"]["primary"]
+            dark_p = tokens["dark"]["primary"]
+            print(f"{name:10s} {label:10s} light={light_p}  dark={dark_p}")
+        return
+
+    selected_palette = args.palette
+    selected_tokens = all_palettes[selected_palette]
+
     if DIST_DIR.exists():
         shutil.rmtree(DIST_DIR)
     DIST_DIR.mkdir(parents=True, exist_ok=True)
 
-    build_gtk_themes(tokens)
-    build_gtk_overrides(tokens)
-    oxt_path = build_oxt(tokens)
-    icons_oxt_path, icon_count = build_icons_oxt(tokens, DIST_DIR)
+    theme_count = build_gtk_themes(all_palettes)
+    override_count = build_gtk_overrides(all_palettes)
+    oxt_path = build_oxt(all_palettes, selected_palette)
+    icons_oxt_path, icon_count = build_icons_oxt(selected_tokens, DIST_DIR)
     notebookbar_paths = build_notebookbars(DIST_DIR)
     launcher_path = build_launcher()
-    share_dir = build_share()
+    share_dir = build_share(all_palettes, selected_palette)
 
-    print(f"Built GTK3 Light theme: {DIST_DIR / 'gtk-themes' / tokens['light']['gtk_theme_name']}")
-    print(f"Built GTK3 Dark theme:  {DIST_DIR / 'gtk-themes' / tokens['dark']['gtk_theme_name']}")
-    print(f"Built GTK3 overrides:   {DIST_DIR / 'gtk-overrides'}")
-    print(f"Built OXT extension:    {oxt_path}")
-    print(f"Built Icons OXT:        {icons_oxt_path} ({icon_count} MD3 commands x 3 sizes x 2 modes)")
+    print(f"Built GTK3 themes:      {theme_count} ({len(all_palettes)} palettes x 2 modes)")
+    print(f"Built GTK3 overrides:   {override_count} files in {DIST_DIR / 'gtk-overrides'}")
+    print(f"Built OXT extension:    {oxt_path} ({len(all_palettes) * 2} color schemes, default={selected_palette})")
+    print(f"Built Icons OXT:        {icons_oxt_path} ({icon_count} MD3 commands x 3 sizes x 2 modes, accent={selected_palette})")
     print(f"Built Notebookbar UIs:  {len(notebookbar_paths)} modules (swriter, scalc, simpress, sdraw)")
     print(f"Built launcher:         {launcher_path}")
     print(f"Built share files:      {share_dir}")

@@ -3,6 +3,7 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODE="auto"
+PALETTE="blue"
 DRY_RUN=0
 INSTALL_OXT=1
 INSTALL_ICONS=1
@@ -15,6 +16,8 @@ Uso: ./install.sh [opciones]
 
 Opciones:
   --mode auto|light|dark   Modo inicial del launcher aislado (por defecto: auto)
+  --palette NOMBRE         Paleta MD3 predeterminada: blue, teal, violet, green o graphite
+  --list-palettes          Lista las paletas MD3 disponibles y sale
   --dry-run                Compila y muestra las acciones sin modificar tu usuario
   --no-oxt                 No instala las extensiones .oxt con unopkg
   --no-icons               No instala MaterialOffice-MD3-Icons.oxt (mantiene Colibre)
@@ -37,6 +40,22 @@ while [[ $# -gt 0 ]]; do
     --mode=*)
       MODE="${1#*=}"
       shift
+      ;;
+    --palette)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --palette requiere un nombre (blue|teal|violet|green|graphite)" >&2
+        exit 1
+      fi
+      PALETTE="$2"
+      shift 2
+      ;;
+    --palette=*)
+      PALETTE="${1#*=}"
+      shift
+      ;;
+    --list-palettes)
+      python3 "$REPO_DIR/scripts/build.py" --list-palettes
+      exit 0
       ;;
     --dry-run)
       DRY_RUN=1
@@ -78,6 +97,14 @@ case "$MODE" in
     ;;
 esac
 
+case "$PALETTE" in
+  blue|teal|violet|green|graphite) ;;
+  *)
+    echo "Error: --palette debe ser blue, teal, violet, green o graphite (recibido: $PALETTE)" >&2
+    exit 1
+    ;;
+esac
+
 run_cmd() {
   if [[ "$DRY_RUN" -eq 1 ]]; then
     printf '[dry-run]'
@@ -88,8 +115,8 @@ run_cmd() {
   fi
 }
 
-echo "==> Compilando MaterialOffice MD3..."
-python3 "$REPO_DIR/scripts/build.py"
+echo "==> Compilando MaterialOffice MD3 (paleta predeterminada: $PALETTE)..."
+python3 "$REPO_DIR/scripts/build.py" --palette "$PALETTE"
 
 if [[ "$INSTALL_OXT" -eq 1 && "$DRY_RUN" -eq 0 ]]; then
   if pgrep -x soffice.bin >/dev/null 2>&1; then
@@ -129,16 +156,27 @@ if [[ -d "$LEGACY_CONFIG" ]]; then
   run_cmd rm -rf "$LEGACY_CONFIG"
 fi
 
-echo "==> Instalando temas GTK3 en $THEMES_DEST..."
+echo "==> Instalando temas GTK3 (5 paletas × claro/oscuro) en $THEMES_DEST..."
 run_cmd mkdir -p "$THEMES_DEST"
-run_cmd rm -rf "$THEMES_DEST/MaterialOffice-MD3-Light" "$THEMES_DEST/MaterialOffice-MD3-Dark"
-run_cmd cp -r "$REPO_DIR/dist/gtk-themes/MaterialOffice-MD3-Light" "$THEMES_DEST/"
-run_cmd cp -r "$REPO_DIR/dist/gtk-themes/MaterialOffice-MD3-Dark" "$THEMES_DEST/"
+shopt -s nullglob
+for old_theme in "$THEMES_DEST"/MaterialOffice-MD3-*; do
+  run_cmd rm -rf "$old_theme"
+done
+for theme_dir in "$REPO_DIR"/dist/gtk-themes/MaterialOffice-MD3-*; do
+  run_cmd cp -r "$theme_dir" "$THEMES_DEST/"
+done
+shopt -u nullglob
 
 echo "==> Instalando overrides GTK3 de prioridad usuario (800) en $OVERRIDES_DEST..."
 run_cmd mkdir -p "$OVERRIDES_DEST"
-run_cmd cp "$REPO_DIR/dist/gtk-overrides/light.css" "$OVERRIDES_DEST/light.css"
-run_cmd cp "$REPO_DIR/dist/gtk-overrides/dark.css" "$OVERRIDES_DEST/dark.css"
+for p_dir in "$REPO_DIR"/dist/gtk-overrides/*; do
+  if [[ -d "$p_dir" ]]; then
+    p_name="$(basename "$p_dir")"
+    run_cmd mkdir -p "$OVERRIDES_DEST/$p_name"
+    run_cmd cp "$p_dir/light.css" "$OVERRIDES_DEST/$p_name/light.css"
+    run_cmd cp "$p_dir/dark.css" "$OVERRIDES_DEST/$p_name/dark.css"
+  fi
+done
 
 echo "==> Instalando launcher aislado en $LAUNCHER_DEST..."
 run_cmd mkdir -p "$BIN_DEST" "$CONFIG_DEST" "$DATA_DEST"
@@ -151,10 +189,13 @@ run_cmd chmod 755 "$DATA_DEST/setup_lo_share.py"
 run_cmd cp "$REPO_DIR/dist/share/lo_paths.py" "$DATA_DEST/lo_paths.py"
 run_cmd chmod 644 "$DATA_DEST/lo_paths.py"
 run_cmd cp "$REPO_DIR/dist/share/tokens.json" "$DATA_DEST/tokens.json"
+run_cmd cp "$REPO_DIR/dist/share/palettes.json" "$DATA_DEST/palettes.json"
 if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "[dry-run] write '$MODE' > $CONFIG_DEST/mode"
+  echo "[dry-run] write '$PALETTE' > $CONFIG_DEST/palette"
 else
   printf '%s\n' "$MODE" > "$CONFIG_DEST/mode"
+  printf '%s\n' "$PALETTE" > "$CONFIG_DEST/palette"
 fi
 
 if [[ "$INSTALL_OXT" -eq 1 ]]; then
@@ -293,10 +334,10 @@ Instalación completada$( [[ "$DRY_RUN" -eq 1 ]] && printf ' (simulación --dry-
 Cómo probarlo (auto-sync de colores e iconos incluido):
   1. Abre LibreOffice desde el menú de GNOME o ejecuta:
        $LAUNCHER_DEST --light   # o --dark / --auto
-     Los flags funcionan en cualquier orden, por ejemplo:
-       $LAUNCHER_DEST --calc --dark
-       $LAUNCHER_DEST --impress --light
-     (Usa --no-sync si no quieres sincronizar registrymodifications.xcu).
+     Puedes cambiar paleta y modo en cualquier orden:
+       $LAUNCHER_DEST --calc --dark --palette teal
+       $LAUNCHER_DEST --impress --light --palette violet
+     (Paletas disponibles: blue, teal, violet, green, graphite; usa --no-sync para no tocar registrymodifications.xcu).
   2. Opcional: si usas mucho la terminal, añade a tu ~/.bashrc:
        alias libreoffice="$LAUNCHER_DEST"
   3. Si tu perfil ya tenía guardada la barra clásica, actívala una vez en:

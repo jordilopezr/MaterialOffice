@@ -3,6 +3,15 @@
 Todos los cambios relevantes de **MaterialOffice** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.6.0] - Unreleased
+
+### Añadido
+- **5 paletas dinámicas Material Design 3** en `tokens/`: `blue` (Google Blue, predeterminada), `teal`, `violet`, `green` y `graphite`, todas con variantes Light y Dark verificadas con contraste WCAG >= 4.5:1 (`scripts/palettes.py`).
+- **10 esquemas de color integrados** en `MaterialOffice-MD3.oxt` (5 paletas × Claro/Oscuro), manteniendo `MaterialOffice MD3 Light/Dark` como nombres retrocompatibles para `blue`.
+- **Cambio de paleta en tiempo de ejecución** mediante `--palette blue|teal|violet|green|graphite` y `--list-palettes` en `material-office` y `install.sh` (aislando los overrides CSS en `overrides/<paleta>/<modo>.css` y `xdg-<paleta>-<modo>`).
+- **Acentos SVG coordinados:** `scripts/build.py --palette <nombre>` tiñe los 127 iconos MD3 Rounded con el color de acento de la paleta seleccionada.
+- **Soporte `--palette` / `--palettes` en `scripts/sync_profile.py`** y manifiesto `dist/share/palettes.json`.
+
 ## [0.5.0] - 2026-12-19
 
 ### Cambiado

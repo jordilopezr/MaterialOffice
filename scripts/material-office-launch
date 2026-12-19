@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Isolated launcher for LibreOffice with MaterialOffice Material Design 3 (GTK3)
-# - Accepts MaterialOffice flags (--auto, --light, --dark, --no-sync, --no-ribbon, --print-env)
-#   in any position before --.
+# - Accepts MaterialOffice flags (--auto, --light, --dark, --palette, --list-palettes,
+#   --no-sync, --no-ribbon, --print-env) in any position before --.
 # - Auto-syncs LibreOffice internal ColorScheme, Appearance, and SymbolStyle
 #   atomically when soffice.bin is not running.
 # - Loads MS Office-style Notebookbar .ui overrides in userspace via a symlink
@@ -14,6 +14,7 @@ set -euo pipefail
 #   affecting any other GNOME application.
 
 MODE=""
+PALETTE=""
 DO_SYNC=1
 DO_RIBBON=1
 PRINT_ENV=0
@@ -28,20 +29,33 @@ else
 fi
 
 CONFIG_FILE="$REAL_XDG_CONFIG_HOME/material-office/mode"
+PALETTE_FILE="$REAL_XDG_CONFIG_HOME/material-office/palette"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/material-office"
 
 print_help() {
   cat <<'EOF'
-Uso: material-office [--auto|--light|--dark] [--no-sync] [--no-ribbon] [--print-env] [--] [opciones de libreoffice...]
+Uso: material-office [--auto|--light|--dark] [--palette NOMBRE] [--list-palettes] [--no-sync] [--no-ribbon] [--print-env] [--] [opciones de libreoffice...]
 
 Opciones de MaterialOffice (válidas en cualquier posición antes de --):
   --auto                    Detecta claro/oscuro desde GNOME (prefer-dark)
-  --light                   Fuerza MaterialOffice MD3 Light + iconos claros
-  --dark                    Fuerza MaterialOffice MD3 Dark + iconos oscuros
+  --light                   Fuerza modo claro + iconos claros
+  --dark                    Fuerza modo oscuro + iconos oscuros
+  --palette NOMBRE          Paleta MD3: blue, teal, violet, green o graphite
+  --list-palettes           Lista las paletas MD3 disponibles y sale
   --no-sync                 No modifica registrymodifications.xcu antes de abrir
   --no-ribbon               No carga la Notebookbar estilo Office (usa la de sistema)
   --print-env               Prepara el entorno aislado, imprime variables y sale
   --help-material-office    Muestra esta ayuda y sale
+EOF
+}
+
+list_palettes() {
+  cat <<'EOF'
+blue      Blue      (Google Blue — predeterminada)
+teal      Teal      (Verde azulado MD3)
+violet    Violet    (Violeta tonal MD3)
+green     Green     (Verde esmeralda MD3)
+graphite  Graphite  (Neutro minimalista MD3)
 EOF
 }
 
@@ -82,6 +96,22 @@ while [[ $# -gt 0 ]]; do
     --auto)
       MODE="auto"
       shift
+      ;;
+    --palette)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --palette requiere un nombre (blue|teal|violet|green|graphite)" >&2
+        exit 1
+      fi
+      PALETTE="$2"
+      shift 2
+      ;;
+    --palette=*)
+      PALETTE="${1#*=}"
+      shift
+      ;;
+    --list-palettes)
+      list_palettes
+      exit 0
       ;;
     --no-sync)
       DO_SYNC=0
@@ -138,13 +168,40 @@ if [[ "$MODE" == "auto" ]]; then
   fi
 fi
 
+if [[ -z "$PALETTE" && -f "$PALETTE_FILE" ]]; then
+  RAW_PALETTE="$(tr -d '[:space:]' < "$PALETTE_FILE")"
+  case "$RAW_PALETTE" in
+    blue|teal|violet|green|graphite) PALETTE="$RAW_PALETTE" ;;
+  esac
+fi
+
+if [[ -z "$PALETTE" ]]; then
+  PALETTE="blue"
+fi
+
+case "$PALETTE" in
+  blue|teal|violet|green|graphite) ;;
+  *)
+    echo "Error: paleta desconocida '$PALETTE'. Opciones válidas: blue, teal, violet, green, graphite" >&2
+    exit 1
+    ;;
+esac
+
 if [[ "$MODE" == "dark" ]]; then
-  GTK_THEME_NAME="MaterialOffice-MD3-Dark"
+  MODE_TITLE="Dark"
   PREFER_DARK=1
 else
-  GTK_THEME_NAME="MaterialOffice-MD3-Light"
+  MODE_TITLE="Light"
   PREFER_DARK=0
 fi
+
+case "$PALETTE" in
+  blue)     GTK_THEME_NAME="MaterialOffice-MD3-${MODE_TITLE}" ;;
+  teal)     GTK_THEME_NAME="MaterialOffice-MD3-Teal-${MODE_TITLE}" ;;
+  violet)   GTK_THEME_NAME="MaterialOffice-MD3-Violet-${MODE_TITLE}" ;;
+  green)    GTK_THEME_NAME="MaterialOffice-MD3-Green-${MODE_TITLE}" ;;
+  graphite) GTK_THEME_NAME="MaterialOffice-MD3-Graphite-${MODE_TITLE}" ;;
+esac
 
 # Auto-sync LibreOffice internal ColorScheme / Appearance / SymbolStyle
 SYNC_EXECUTED=0
@@ -157,7 +214,10 @@ if [[ "$DO_SYNC" -eq 1 && -f "$SYNC_SCRIPT" ]]; then
     fi
   fi
   if [[ "$LO_RUNNING" -eq 0 ]]; then
-    SYNC_ARGS=(--mode "$MODE" --profile-dir "$REAL_XDG_CONFIG_HOME/libreoffice/4")
+    SYNC_ARGS=(--mode "$MODE" --palette "$PALETTE" --profile-dir "$REAL_XDG_CONFIG_HOME/libreoffice/4")
+    if [[ -f "$DATA_DIR/palettes.json" ]]; then
+      SYNC_ARGS+=(--palettes "$DATA_DIR/palettes.json")
+    fi
     if [[ -f "$DATA_DIR/tokens.json" ]]; then
       SYNC_ARGS+=(--tokens "$DATA_DIR/tokens.json")
     fi
@@ -168,9 +228,12 @@ if [[ "$DO_SYNC" -eq 1 && -f "$SYNC_SCRIPT" ]]; then
   fi
 fi
 
-OVERRIDE_CSS="$DATA_DIR/overrides/${MODE}.css"
+OVERRIDE_CSS="$DATA_DIR/overrides/${PALETTE}/${MODE}.css"
+if [[ ! -f "$OVERRIDE_CSS" && "$PALETTE" == "blue" ]]; then
+  OVERRIDE_CSS="$DATA_DIR/overrides/${MODE}.css"
+fi
 if [[ -f "$OVERRIDE_CSS" ]]; then
-  ISOLATED_XDG="$REAL_XDG_CONFIG_HOME/material-office/xdg-$MODE"
+  ISOLATED_XDG="$REAL_XDG_CONFIG_HOME/material-office/xdg-${PALETTE}-${MODE}"
   mkdir -p "$ISOLATED_XDG/gtk-3.0" "$REAL_XDG_CONFIG_HOME/libreoffice"
 
   ln -sfn "$OVERRIDE_CSS" "$ISOLATED_XDG/gtk-3.0/gtk.css"
@@ -211,6 +274,7 @@ export GTK_THEME="$GTK_THEME_NAME"
 
 if [[ "$PRINT_ENV" -eq 1 ]]; then
   printf 'SAL_USE_VCLPLUGIN=%s\n' "$SAL_USE_VCLPLUGIN"
+  printf 'PALETTE=%s\n' "$PALETTE"
   printf 'GTK_THEME=%s\n' "$GTK_THEME"
   printf 'XDG_CONFIG_HOME=%s\n' "${XDG_CONFIG_HOME:-}"
   printf 'BRAND_SHARE_SUBDIR=%s\n' "$BRAND_SHARE_REL"
