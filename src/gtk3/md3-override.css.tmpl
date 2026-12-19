@@ -1,0 +1,516 @@
+/* MaterialOffice Material Design 3 priority-800 user override (GTK 3.24)
+ * Loaded via isolated XDG_CONFIG_HOME/gtk-3.0/gtk.css so it cleanly
+ * overrides LibreOffice 26.8's internal priority-600 dynamic CSS.
+ */
+
+@define-color md3_primary ${primary};
+@define-color md3_on_primary ${on_primary};
+@define-color md3_primary_hover ${primary_hover};
+@define-color md3_primary_container ${primary_container};
+@define-color md3_on_primary_container ${on_primary_container};
+@define-color md3_secondary_container ${secondary_container};
+@define-color md3_on_secondary_container ${on_secondary_container};
+
+@define-color md3_surface ${surface};
+@define-color md3_surface_dim ${surface_dim};
+@define-color md3_surface_container_lowest ${surface_container_lowest};
+@define-color md3_surface_container_low ${surface_container_low};
+@define-color md3_surface_container ${surface_container};
+@define-color md3_surface_container_high ${surface_container_high};
+@define-color md3_surface_container_highest ${surface_container_highest};
+@define-color md3_ribbon_card_bg ${ribbon_card_bg};
+@define-color md3_input_bg ${input_bg};
+@define-color md3_input_focus_bg ${input_focus_bg};
+@define-color md3_menu_bg ${menu_bg};
+
+@define-color md3_on_surface ${on_surface};
+@define-color md3_on_surface_variant ${on_surface_variant};
+@define-color md3_outline ${outline};
+@define-color md3_outline_variant ${outline_variant};
+@define-color md3_outline_subtle ${outline_subtle};
+@define-color md3_error ${error};
+@define-color md3_disabled_bg ${disabled_bg};
+@define-color md3_disabled_text ${disabled_text};
+
+/* Base window and surfaces */
+window,
+dialog,
+.background {
+  background-color: @md3_surface_container;
+  color: @md3_on_surface;
+}
+
+/* Headerbar / Titlebar */
+headerbar,
+.titlebar {
+  background-color: @md3_surface_container;
+  background-image: none;
+  color: @md3_on_surface;
+  border-bottom: 1px solid @md3_outline_subtle;
+  box-shadow: none;
+  min-height: 38px;
+}
+
+headerbar:backdrop,
+.titlebar:backdrop {
+  background-color: @md3_surface_container;
+  color: @md3_on_surface_variant;
+}
+
+headerbar button,
+.titlebar button {
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: @md3_on_surface;
+}
+
+headerbar button:hover,
+.titlebar button:hover {
+  background-color: @md3_surface_container_high;
+}
+
+headerbar button.titlebutton,
+.titlebar button.titlebutton {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px;
+  border-radius: 9999px;
+}
+
+/* Menubar */
+menubar,
+.menubar {
+  background-color: @md3_surface_container;
+  background-image: none;
+  color: @md3_on_surface;
+  border: none;
+  box-shadow: none;
+  padding: 2px 8px;
+}
+
+menubar > menuitem,
+.menubar > menuitem {
+  border-radius: 9999px;
+  padding: 4px 10px;
+  color: @md3_on_surface;
+  background-color: transparent;
+}
+
+menubar > menuitem:hover,
+.menubar > menuitem:hover {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+}
+
+/* Notebookbar (Tabbed Ribbon) & dialogs */
+notebook {
+  background-color: @md3_surface_container;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+notebook > header,
+notebook > header.top {
+  background-color: @md3_surface_container;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  padding: 4px 10px 4px 10px;
+}
+
+tabbox > tab,
+notebook > header tab,
+notebook > header > tabs > tab {
+  border-radius: 9999px;
+  margin: 2px 3px;
+  padding: 5px 14px;
+  min-height: 26px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  background-image: none;
+  color: @md3_on_surface_variant;
+  font-weight: 500;
+  outline-style: none;
+}
+
+tabbox > tab:hover,
+notebook > header tab:hover,
+notebook > header > tabs > tab:hover {
+  background-color: @md3_surface_container_high;
+  color: @md3_on_surface;
+  box-shadow: none;
+}
+
+tabbox > tab:checked,
+notebook > header tab:checked,
+notebook > header tab:checked:hover,
+notebook > header > tabs > tab:checked,
+notebook > header > tabs > tab:checked:hover {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+  font-weight: 600;
+  border: none;
+  box-shadow: none;
+}
+
+tabbox > tab:checked:backdrop,
+notebook > header tab:checked:backdrop,
+notebook > header > tabs > tab:checked:backdrop {
+  background-color: @md3_secondary_container;
+  color: @md3_on_secondary_container;
+}
+
+notebook > stack,
+notebook > stack:not(:only-child) {
+  background-color: @md3_ribbon_card_bg;
+  background-image: none;
+  border-radius: 16px;
+  margin: 2px 10px 8px 10px;
+  padding: 4px 8px;
+  border: 1px solid @md3_outline_subtle;
+  box-shadow: 0 1px 3px ${card_shadow};
+}
+
+/* Toolbars and flat ribbon buttons */
+toolbar,
+.toolbar {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  padding: 2px 4px;
+}
+
+toolbar button,
+.toolbar button,
+notebook > stack button,
+button.flat,
+button.small-button,
+toolbar.small-button button,
+box.small-button button {
+  border-radius: 8px;
+  background-color: transparent;
+  background-image: none;
+  border: 1px solid transparent;
+  box-shadow: none;
+  padding: 4px 7px;
+  min-height: 24px;
+  color: @md3_on_surface;
+}
+
+toolbar button:hover,
+.toolbar button:hover,
+notebook > stack button:hover,
+button.flat:hover,
+button.small-button:hover,
+toolbar.small-button button:hover,
+box.small-button button:hover {
+  background-color: @md3_surface_container_high;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+toolbar button:active,
+toolbar button:checked,
+.toolbar button:active,
+.toolbar button:checked,
+notebook > stack button:active,
+notebook > stack button:checked,
+button.flat:active,
+button.flat:checked,
+button.flat:checked:hover,
+button.small-button:checked,
+toolbar.small-button button:checked,
+box.small-button button:checked {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+toolbar button:disabled,
+.toolbar button:disabled,
+notebook > stack button:disabled,
+button.flat:disabled {
+  color: @md3_disabled_text;
+  background-color: transparent;
+}
+
+.linked > button,
+box > button.flat,
+box > button.image-button {
+  border-radius: 8px;
+  padding: 3px 6px;
+  min-height: 24px;
+  min-width: 24px;
+}
+
+/* Standard buttons (dialogs & primary actions) */
+button {
+  border-radius: 9999px;
+  padding: 6px 16px;
+  background-color: @md3_surface_container_high;
+  background-image: none;
+  border: 1px solid @md3_outline_variant;
+  color: @md3_on_surface;
+  box-shadow: none;
+}
+
+button:hover {
+  background-color: @md3_surface_container_highest;
+}
+
+button:active,
+button:checked {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+  border-color: @md3_primary;
+}
+
+button:disabled {
+  background-color: @md3_disabled_bg;
+  color: @md3_disabled_text;
+  border-color: @md3_outline_subtle;
+}
+
+button.suggested-action {
+  background-color: @md3_primary;
+  color: @md3_on_primary;
+  border-color: transparent;
+  border-radius: 9999px;
+  font-weight: 600;
+}
+
+button.suggested-action:hover {
+  background-color: @md3_primary_hover;
+}
+
+button.destructive-action:not(:disabled) {
+  background-color: @md3_error;
+  color: @md3_on_primary;
+  border-color: transparent;
+  border-radius: 9999px;
+  font-weight: 600;
+}
+
+/* Inputs, spinbuttons, and font/size comboboxes */
+entry,
+spinbutton,
+combobox button,
+button.combo,
+button.combo:only-child {
+  border-radius: 8px;
+  background-color: @md3_input_bg;
+  background-image: none;
+  color: @md3_on_surface;
+  border: 1px solid @md3_outline_variant;
+  box-shadow: none;
+  padding: 3px 8px;
+  min-height: 26px;
+}
+
+entry:hover,
+spinbutton:hover,
+combobox button:hover,
+button.combo:hover,
+button.combo:only-child:hover {
+  background-color: @md3_surface_container_high;
+}
+
+entry:focus,
+spinbutton:focus,
+spinbutton:focus-within,
+combobox button:focus,
+button.combo:focus,
+button.combo:only-child:checked {
+  background-color: @md3_input_focus_bg;
+  border-color: @md3_primary;
+  box-shadow: inset 0 0 0 1px @md3_primary;
+}
+
+entry:disabled,
+spinbutton:disabled,
+combobox button:disabled,
+button.combo:only-child:disabled {
+  background-color: @md3_disabled_bg;
+  color: @md3_disabled_text;
+  border-color: @md3_outline_subtle;
+}
+
+spinbutton > entry,
+spinbutton > entry:focus,
+spinbutton > entry:disabled {
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  padding: 0 4px;
+}
+
+spinbutton > button {
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  padding: 2px 6px;
+}
+
+spinbutton > button:hover {
+  background-color: @md3_surface_container_high;
+}
+
+/* Frames (e.g. Writer Style Gallery box) */
+frame > border,
+.frame,
+.frame.view {
+  border-radius: 10px;
+  border: 1px solid @md3_outline_subtle;
+  box-shadow: none;
+}
+
+.frame.flat {
+  border-style: none;
+}
+
+/* Menus and popovers */
+menu,
+.menu,
+popover.background {
+  border-radius: 12px;
+  padding: 6px;
+  background-color: @md3_menu_bg;
+  background-image: none;
+  border: 1px solid @md3_outline_subtle;
+  color: @md3_on_surface;
+  box-shadow: 0 4px 12px ${menu_shadow};
+}
+
+menu menuitem,
+.menu menuitem {
+  border-radius: 8px;
+  padding: 6px 12px;
+  color: @md3_on_surface;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+}
+
+menu menuitem:disabled,
+.menu menuitem:disabled {
+  color: @md3_disabled_text;
+  background-color: transparent;
+}
+
+/* Slim rounded scrollbars (matches LibreOffice internal selectors) */
+scrollbar,
+scrollbar trough,
+scrollbar contents trough {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+scrollbar slider,
+scrollbar contents trough slider {
+  border-radius: 9999px;
+  min-width: 6px;
+  min-height: 6px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  background-color: alpha(@md3_on_surface_variant, 0.35);
+  box-shadow: none;
+}
+
+scrollbar slider:hover,
+scrollbar contents trough slider:hover {
+  background-color: alpha(@md3_on_surface_variant, 0.55);
+}
+
+scrollbar slider:active,
+scrollbar contents trough slider:active {
+  background-color: @md3_primary;
+}
+
+/* Treeview and lists */
+treeview.view {
+  background-color: @md3_surface_container_lowest;
+  color: @md3_on_surface;
+  border: none;
+}
+
+treeview.view:selected,
+treeview.view:selected:focus,
+.view:selected {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+}
+
+treeview.view header button {
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid @md3_outline_subtle;
+  background-color: @md3_surface_container_low;
+  color: @md3_on_surface_variant;
+  padding: 6px 10px;
+}
+
+list,
+listbox {
+  background-color: @md3_surface_container_lowest;
+  color: @md3_on_surface;
+}
+
+row:selected {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+  border-radius: 8px;
+}
+
+/* Separators */
+separator {
+  background-color: @md3_outline_subtle;
+  min-width: 1px;
+  min-height: 1px;
+}
+
+/* Statusbar */
+statusbar {
+  background-color: @md3_surface_container;
+  color: @md3_on_surface_variant;
+  border-top: 1px solid @md3_outline_subtle;
+  padding: 2px 8px;
+}
+
+/* Checkboxes and radio buttons */
+checkbutton check,
+radiobutton radio {
+  border-color: @md3_outline;
+  background-color: @md3_surface_container_lowest;
+  background-image: none;
+}
+
+checkbutton check:checked,
+radiobutton radio:checked {
+  background-color: @md3_primary;
+  border-color: @md3_primary;
+  color: @md3_on_primary;
+}
+
+/* Tooltips */
+tooltip,
+tooltip.background {
+  background-color: @md3_on_surface;
+  color: @md3_surface_container_lowest;
+  border-radius: 8px;
+  border: none;
+}
+
+tooltip.background label {
+  padding: 4px 8px;
+}

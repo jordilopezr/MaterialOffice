@@ -1,0 +1,227 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Isolated launcher for LibreOffice with MaterialOffice Material Design 3 (GTK3)
+# - Accepts MaterialOffice flags (--auto, --light, --dark, --no-sync, --no-ribbon, --print-env)
+#   in any position before --.
+# - Auto-syncs LibreOffice internal ColorScheme, Appearance, and SymbolStyle
+#   atomically when soffice.bin is not running.
+# - Loads MS Office-style Notebookbar .ui overrides in userspace via a symlink
+#   shadow directory passed as -env:BRAND_SHARE_SUBDIR=<relpath>.
+# - Uses an isolated XDG_CONFIG_HOME containing only symlinked profile dirs and
+#   gtk-3.0/gtk.css so MD3 loads at GTK_STYLE_PROVIDER_PRIORITY_USER (800),
+#   cleanly overriding LibreOffice 26.8's internal priority-600 CSS without
+#   affecting any other GNOME application.
+
+MODE=""
+DO_SYNC=1
+DO_RIBBON=1
+PRINT_ENV=0
+LO_ENV_ARGS=()
+LO_ARGS=()
+
+# Resolve the user's real XDG_CONFIG_HOME (avoid nesting if invoked recursively)
+if [[ -n "${XDG_CONFIG_HOME:-}" && "$XDG_CONFIG_HOME" != */material-office/xdg-* ]]; then
+  REAL_XDG_CONFIG_HOME="$XDG_CONFIG_HOME"
+else
+  REAL_XDG_CONFIG_HOME="$HOME/.config"
+fi
+
+CONFIG_FILE="$REAL_XDG_CONFIG_HOME/material-office/mode"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/material-office"
+
+print_help() {
+  cat <<'EOF'
+Uso: material-office [--auto|--light|--dark] [--no-sync] [--no-ribbon] [--print-env] [--] [opciones de libreoffice...]
+
+Opciones de MaterialOffice (válidas en cualquier posición antes de --):
+  --auto                    Detecta claro/oscuro desde GNOME (prefer-dark)
+  --light                   Fuerza MaterialOffice MD3 Light + iconos claros
+  --dark                    Fuerza MaterialOffice MD3 Dark + iconos oscuros
+  --no-sync                 No modifica registrymodifications.xcu antes de abrir
+  --no-ribbon               No carga la Notebookbar estilo Office (usa la de sistema)
+  --print-env               Prepara el entorno aislado, imprime variables y sale
+  --help-material-office    Muestra esta ayuda y sale
+EOF
+}
+
+resolve_lo_bin() {
+  if [[ -n "${MATERIALOFFICE_LO_BIN:-}" && -x "${MATERIALOFFICE_LO_BIN}" ]]; then
+    printf '%s\n' "$MATERIALOFFICE_LO_BIN"
+    return 0
+  fi
+  if command -v libreoffice >/dev/null 2>&1; then
+    command -v libreoffice
+    return 0
+  fi
+  if [[ -x /usr/bin/libreoffice ]]; then
+    printf '%s\n' "/usr/bin/libreoffice"
+    return 0
+  fi
+  if command -v soffice >/dev/null 2>&1; then
+    command -v soffice
+    return 0
+  fi
+  if [[ -x /usr/bin/soffice ]]; then
+    printf '%s\n' "/usr/bin/soffice"
+    return 0
+  fi
+  return 1
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --light)
+      MODE="light"
+      shift
+      ;;
+    --dark)
+      MODE="dark"
+      shift
+      ;;
+    --auto)
+      MODE="auto"
+      shift
+      ;;
+    --no-sync)
+      DO_SYNC=0
+      shift
+      ;;
+    --no-ribbon)
+      DO_RIBBON=0
+      shift
+      ;;
+    --print-env)
+      PRINT_ENV=1
+      shift
+      ;;
+    --help-material-office)
+      print_help
+      exit 0
+      ;;
+    --)
+      shift
+      while [[ $# -gt 0 ]]; do
+        LO_ARGS+=("$1")
+        shift
+      done
+      break
+      ;;
+    *)
+      LO_ARGS+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [[ -z "$MODE" && -f "$CONFIG_FILE" ]]; then
+  RAW_MODE="$(tr -d '[:space:]' < "$CONFIG_FILE")"
+  case "$RAW_MODE" in
+    light|dark|auto) MODE="$RAW_MODE" ;;
+  esac
+fi
+
+if [[ -z "$MODE" ]]; then
+  MODE="auto"
+fi
+
+if [[ "$MODE" == "auto" ]]; then
+  if command -v gsettings >/dev/null 2>&1; then
+    SCHEME="$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)"
+    if [[ "$SCHEME" == *"prefer-dark"* ]]; then
+      MODE="dark"
+    else
+      MODE="light"
+    fi
+  else
+    MODE="light"
+  fi
+fi
+
+if [[ "$MODE" == "dark" ]]; then
+  GTK_THEME_NAME="MaterialOffice-MD3-Dark"
+  PREFER_DARK=1
+else
+  GTK_THEME_NAME="MaterialOffice-MD3-Light"
+  PREFER_DARK=0
+fi
+
+# Auto-sync LibreOffice internal ColorScheme / Appearance / SymbolStyle
+SYNC_EXECUTED=0
+SYNC_SCRIPT="$DATA_DIR/sync_profile.py"
+if [[ "$DO_SYNC" -eq 1 && -f "$SYNC_SCRIPT" ]]; then
+  LO_RUNNING=0
+  if [[ "${MATERIALOFFICE_SKIP_PGREP:-0}" != "1" ]]; then
+    if pgrep -x soffice.bin >/dev/null 2>&1; then
+      LO_RUNNING=1
+    fi
+  fi
+  if [[ "$LO_RUNNING" -eq 0 ]]; then
+    SYNC_ARGS=(--mode "$MODE" --profile-dir "$REAL_XDG_CONFIG_HOME/libreoffice/4")
+    if [[ -f "$DATA_DIR/tokens.json" ]]; then
+      SYNC_ARGS+=(--tokens "$DATA_DIR/tokens.json")
+    fi
+    if command -v python3 >/dev/null 2>&1; then
+      python3 "$SYNC_SCRIPT" "${SYNC_ARGS[@]}"
+      SYNC_EXECUTED=1
+    fi
+  fi
+fi
+
+OVERRIDE_CSS="$DATA_DIR/overrides/${MODE}.css"
+if [[ -f "$OVERRIDE_CSS" ]]; then
+  ISOLATED_XDG="$REAL_XDG_CONFIG_HOME/material-office/xdg-$MODE"
+  mkdir -p "$ISOLATED_XDG/gtk-3.0" "$REAL_XDG_CONFIG_HOME/libreoffice"
+
+  ln -sfn "$OVERRIDE_CSS" "$ISOLATED_XDG/gtk-3.0/gtk.css"
+  cat > "$ISOLATED_XDG/gtk-3.0/settings.ini" <<EOF
+[Settings]
+gtk-theme-name=$GTK_THEME_NAME
+gtk-application-prefer-dark-theme=$PREFER_DARK
+EOF
+
+  ln -sfn "$REAL_XDG_CONFIG_HOME/libreoffice" "$ISOLATED_XDG/libreoffice"
+
+  for item in dconf fontconfig ibus user-dirs.dirs user-dirs.locale; do
+    if [[ -e "$REAL_XDG_CONFIG_HOME/$item" ]]; then
+      ln -sfn "$REAL_XDG_CONFIG_HOME/$item" "$ISOLATED_XDG/$item"
+    fi
+  done
+
+  if [[ -e "$REAL_XDG_CONFIG_HOME/gtk-3.0/bookmarks" ]]; then
+    ln -sfn "$REAL_XDG_CONFIG_HOME/gtk-3.0/bookmarks" "$ISOLATED_XDG/gtk-3.0/bookmarks"
+  fi
+
+  export XDG_CONFIG_HOME="$ISOLATED_XDG"
+fi
+
+BRAND_SHARE_REL=""
+SETUP_SHARE_SCRIPT="$DATA_DIR/setup_lo_share.py"
+if [[ "$DO_RIBBON" -eq 1 && -f "$SETUP_SHARE_SCRIPT" && -d "$DATA_DIR/notebookbar" ]]; then
+  if command -v python3 >/dev/null 2>&1; then
+    BRAND_SHARE_REL="$(python3 "$SETUP_SHARE_SCRIPT" --notebookbar-dir "$DATA_DIR/notebookbar" --dest "$DATA_DIR/lo-share" --print-relpath 2>/dev/null || true)"
+    if [[ -n "$BRAND_SHARE_REL" ]]; then
+      LO_ENV_ARGS+=("-env:BRAND_SHARE_SUBDIR=$BRAND_SHARE_REL")
+    fi
+  fi
+fi
+
+export SAL_USE_VCLPLUGIN=gtk3
+export GTK_THEME="$GTK_THEME_NAME"
+
+if [[ "$PRINT_ENV" -eq 1 ]]; then
+  printf 'SAL_USE_VCLPLUGIN=%s\n' "$SAL_USE_VCLPLUGIN"
+  printf 'GTK_THEME=%s\n' "$GTK_THEME"
+  printf 'XDG_CONFIG_HOME=%s\n' "${XDG_CONFIG_HOME:-}"
+  printf 'BRAND_SHARE_SUBDIR=%s\n' "$BRAND_SHARE_REL"
+  printf 'SYNC_EXECUTED=%s\n' "$SYNC_EXECUTED"
+  printf 'LO_ARGS=%s\n' "${LO_ARGS[*]:-}"
+  exit 0
+fi
+
+LO_BIN="$(resolve_lo_bin)" || {
+  echo "Error: no se encontró el ejecutable de LibreOffice (libreoffice o soffice)." >&2
+  exit 1
+}
+
+exec "$LO_BIN" "${LO_ENV_ARGS[@]}" "${LO_ARGS[@]}"

@@ -1,0 +1,469 @@
+@import url("${gtk_base_import}");
+
+/* MaterialOffice Material Design 3 tokens */
+@define-color md3_primary ${primary};
+@define-color md3_on_primary ${on_primary};
+@define-color md3_primary_hover ${primary_hover};
+@define-color md3_primary_container ${primary_container};
+@define-color md3_on_primary_container ${on_primary_container};
+@define-color md3_secondary_container ${secondary_container};
+@define-color md3_on_secondary_container ${on_secondary_container};
+
+@define-color md3_surface ${surface};
+@define-color md3_surface_dim ${surface_dim};
+@define-color md3_surface_container_lowest ${surface_container_lowest};
+@define-color md3_surface_container_low ${surface_container_low};
+@define-color md3_surface_container ${surface_container};
+@define-color md3_surface_container_high ${surface_container_high};
+@define-color md3_surface_container_highest ${surface_container_highest};
+@define-color md3_ribbon_card_bg ${ribbon_card_bg};
+@define-color md3_input_bg ${input_bg};
+@define-color md3_input_focus_bg ${input_focus_bg};
+@define-color md3_menu_bg ${menu_bg};
+
+@define-color md3_on_surface ${on_surface};
+@define-color md3_on_surface_variant ${on_surface_variant};
+@define-color md3_outline ${outline};
+@define-color md3_outline_variant ${outline_variant};
+@define-color md3_outline_subtle ${outline_subtle};
+@define-color md3_error ${error};
+@define-color md3_disabled_bg ${disabled_bg};
+@define-color md3_disabled_text ${disabled_text};
+
+/* Override Adwaita base named colors */
+@define-color theme_bg_color @md3_surface_container;
+@define-color theme_fg_color @md3_on_surface;
+@define-color theme_base_color @md3_surface_container_lowest;
+@define-color theme_text_color @md3_on_surface;
+@define-color theme_selected_bg_color @md3_primary;
+@define-color theme_selected_fg_color @md3_on_primary;
+@define-color insensitive_bg_color @md3_disabled_bg;
+@define-color insensitive_fg_color @md3_disabled_text;
+@define-color borders @md3_outline_subtle;
+@define-color unfocused_borders @md3_outline_subtle;
+
+@define-color theme_unfocused_bg_color @md3_surface_container;
+@define-color theme_unfocused_fg_color @md3_on_surface_variant;
+@define-color theme_unfocused_base_color @md3_surface_container_lowest;
+@define-color theme_unfocused_text_color @md3_on_surface_variant;
+@define-color theme_unfocused_selected_bg_color @md3_primary_container;
+@define-color theme_unfocused_selected_fg_color @md3_on_primary_container;
+@define-color error_color @md3_error;
+
+/* Windows and base surfaces */
+window,
+dialog,
+.background {
+  background-color: @md3_surface_container;
+  color: @md3_on_surface;
+}
+
+/* Headerbar / Titlebar */
+headerbar,
+.titlebar {
+  background-color: @md3_surface_container;
+  background-image: none;
+  color: @md3_on_surface;
+  border-bottom: 1px solid @md3_outline_subtle;
+  box-shadow: none;
+  min-height: 38px;
+}
+
+headerbar:backdrop,
+.titlebar:backdrop {
+  background-color: @md3_surface_container;
+  color: @md3_on_surface_variant;
+}
+
+headerbar button,
+.titlebar button {
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+headerbar button:hover,
+.titlebar button:hover {
+  background-color: @md3_surface_container_high;
+}
+
+headerbar button.titlebutton,
+.titlebar button.titlebutton {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px;
+  border-radius: 9999px;
+}
+
+/* Menubar */
+menubar,
+.menubar {
+  background-color: @md3_surface_container;
+  background-image: none;
+  color: @md3_on_surface;
+  border: none;
+  box-shadow: none;
+  padding: 2px 6px;
+}
+
+menubar > menuitem,
+.menubar > menuitem {
+  border-radius: 9999px;
+  padding: 4px 10px;
+  color: @md3_on_surface;
+}
+
+menubar > menuitem:hover,
+.menubar > menuitem:hover {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+}
+
+/* Notebookbar (Tabbed Ribbon) and dialog tabs */
+notebook {
+  background-color: @md3_surface_container;
+  border: none;
+  box-shadow: none;
+}
+
+notebook > header {
+  background-color: @md3_surface_container;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  padding: 4px 8px 2px 8px;
+}
+
+notebook > header > tabs > tab {
+  border-radius: 9999px;
+  margin: 2px 3px;
+  padding: 5px 14px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  background-image: none;
+  color: @md3_on_surface_variant;
+  font-weight: 500;
+  outline-style: none;
+}
+
+notebook > header > tabs > tab:hover {
+  background-color: @md3_surface_container_high;
+  color: @md3_on_surface;
+  box-shadow: none;
+}
+
+notebook > header > tabs > tab:checked {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+notebook > header > tabs > tab:checked:backdrop {
+  background-color: @md3_secondary_container;
+  color: @md3_on_secondary_container;
+}
+
+notebook > stack {
+  background-color: @md3_ribbon_card_bg;
+  border-radius: 14px;
+  margin: 2px 8px 6px 8px;
+  border: 1px solid @md3_outline_subtle;
+  box-shadow: 0 1px 3px ${card_shadow};
+}
+
+/* Toolbars and flat ribbon buttons */
+toolbar {
+  background-color: @md3_surface_container_low;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  padding: 2px 4px;
+}
+
+toolbar button,
+notebook > stack button,
+button.flat {
+  border-radius: 8px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  border: 1px solid transparent;
+  padding: 4px 8px;
+  min-height: 24px;
+  color: @md3_on_surface;
+}
+
+toolbar button:hover,
+notebook > stack button:hover,
+button.flat:hover {
+  background-color: @md3_surface_container_high;
+  border-color: transparent;
+}
+
+toolbar button:active,
+toolbar button:checked,
+notebook > stack button:active,
+notebook > stack button:checked,
+button.flat:active,
+button.flat:checked {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+  border-color: transparent;
+}
+
+toolbar button:disabled,
+notebook > stack button:disabled,
+button.flat:disabled {
+  color: @md3_disabled_text;
+  background-color: transparent;
+}
+
+.linked > button,
+box > button.flat,
+box > button.image-button {
+  border-radius: 8px;
+  padding: 3px 6px;
+  min-height: 24px;
+  min-width: 24px;
+}
+
+/* Standard buttons (dialogs & primary actions) */
+button {
+  border-radius: 9999px;
+  padding: 6px 16px;
+  background-color: @md3_surface_container_high;
+  background-image: none;
+  border: 1px solid @md3_outline_variant;
+  color: @md3_on_surface;
+  box-shadow: none;
+}
+
+button:hover {
+  background-color: @md3_surface_container_highest;
+}
+
+button:active,
+button:checked {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+  border-color: @md3_primary;
+}
+
+button:disabled {
+  background-color: @md3_disabled_bg;
+  color: @md3_disabled_text;
+  border-color: @md3_outline_subtle;
+}
+
+button.suggested-action {
+  background-color: @md3_primary;
+  color: @md3_on_primary;
+  border-color: transparent;
+  border-radius: 9999px;
+  font-weight: 600;
+}
+
+button.suggested-action:hover {
+  background-color: @md3_primary_hover;
+}
+
+button.destructive-action {
+  background-color: @md3_error;
+  color: @md3_on_primary;
+  border-color: transparent;
+  border-radius: 9999px;
+  font-weight: 600;
+}
+
+/* Inputs, spinbuttons and comboboxes */
+entry,
+spinbutton {
+  border-radius: 8px;
+  background-color: @md3_input_bg;
+  background-image: none;
+  color: @md3_on_surface;
+  border: 1px solid @md3_outline_variant;
+  box-shadow: none;
+  padding: 4px 8px;
+}
+
+entry:focus,
+spinbutton:focus-within {
+  background-color: @md3_input_focus_bg;
+  border-color: @md3_primary;
+  box-shadow: inset 0 0 0 1px @md3_primary;
+}
+
+spinbutton > entry {
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  padding: 0 4px;
+}
+
+spinbutton > button {
+  border-radius: 6px;
+  border: none;
+  background-color: transparent;
+  padding: 2px 6px;
+}
+
+spinbutton > button:hover {
+  background-color: @md3_surface_container_high;
+}
+
+combobox button {
+  border-radius: 8px;
+  background-color: @md3_input_bg;
+  background-image: none;
+  color: @md3_on_surface;
+  border: 1px solid @md3_outline_variant;
+  box-shadow: none;
+  padding: 4px 8px;
+}
+
+combobox button:hover {
+  background-color: @md3_surface_container_high;
+}
+
+combobox button:focus {
+  background-color: @md3_input_focus_bg;
+  border-color: @md3_primary;
+  box-shadow: inset 0 0 0 1px @md3_primary;
+}
+
+/* Menus and popovers */
+menu,
+.menu,
+popover.background {
+  border-radius: 12px;
+  padding: 6px;
+  background-color: @md3_menu_bg;
+  background-image: none;
+  border: 1px solid @md3_outline_subtle;
+  color: @md3_on_surface;
+  box-shadow: 0 4px 12px ${menu_shadow};
+}
+
+menu > menuitem,
+.menu > menuitem {
+  border-radius: 8px;
+  padding: 6px 12px;
+  color: @md3_on_surface;
+}
+
+menu > menuitem:hover,
+.menu > menuitem:hover {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+}
+
+menu > menuitem:disabled,
+.menu > menuitem:disabled {
+  color: @md3_disabled_text;
+}
+
+/* Slim rounded scrollbars */
+scrollbar,
+scrollbar trough {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+scrollbar slider {
+  border-radius: 9999px;
+  min-width: 6px;
+  min-height: 6px;
+  margin: 2px;
+  background-color: alpha(@md3_on_surface_variant, 0.35);
+  border: none;
+  box-shadow: none;
+}
+
+scrollbar slider:hover {
+  background-color: alpha(@md3_on_surface_variant, 0.55);
+}
+
+scrollbar slider:active {
+  background-color: @md3_primary;
+}
+
+/* Treeview and lists */
+treeview.view {
+  background-color: @md3_surface_container_lowest;
+  color: @md3_on_surface;
+  border: none;
+}
+
+treeview.view:selected,
+treeview.view:selected:focus {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+}
+
+treeview.view header button {
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid @md3_outline_subtle;
+  background-color: @md3_surface_container_low;
+  color: @md3_on_surface_variant;
+  padding: 6px 10px;
+}
+
+list,
+listbox {
+  background-color: @md3_surface_container_lowest;
+  color: @md3_on_surface;
+}
+
+row:selected {
+  background-color: @md3_primary_container;
+  color: @md3_on_primary_container;
+  border-radius: 8px;
+}
+
+/* Separators */
+separator {
+  background-color: @md3_outline_subtle;
+  min-width: 1px;
+  min-height: 1px;
+}
+
+/* Statusbar */
+statusbar {
+  background-color: @md3_surface_container;
+  color: @md3_on_surface_variant;
+  border-top: 1px solid @md3_outline_subtle;
+  padding: 2px 8px;
+}
+
+/* Checkboxes and radio buttons */
+checkbutton check,
+radiobutton radio {
+  border-color: @md3_outline;
+  background-color: @md3_surface_container_lowest;
+  background-image: none;
+}
+
+checkbutton check:checked,
+radiobutton radio:checked {
+  background-color: @md3_primary;
+  border-color: @md3_primary;
+  color: @md3_on_primary;
+}
+
+/* Tooltips */
+tooltip.background {
+  background-color: @md3_on_surface;
+  color: @md3_surface_container_lowest;
+  border-radius: 8px;
+  border: none;
+}
+
+tooltip.background label {
+  padding: 4px 8px;
+}

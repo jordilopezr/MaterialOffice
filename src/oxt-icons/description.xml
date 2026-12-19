@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://openoffice.org/extensions/description/2006"
+             xmlns:d="http://openoffice.org/extensions/description/2006"
+             xmlns:l="http://libreoffice.org/extensions/description/2011"
+             xmlns:xlink="http://www.w3.org/1999/xlink">
+  <version value="0.5.0"/>
+  <identifier value="org.materialoffice.md3.icons"/>
+  <display-name>
+    <name lang="en">MaterialOffice MD3 Icons (Light &amp; Dark)</name>
+    <name lang="es">MaterialOffice Iconos MD3 (Claro y Oscuro)</name>
+  </display-name>
+  <platform value="all"/>
+  <dependencies>
+    <l:LibreOffice-minimal-version value="25.2" d:name="LibreOffice 25.2"/>
+  </dependencies>
+  <publisher>
+    <name xlink:href="https://github.com/MaterialOffice/MaterialOffice" lang="en">MaterialOffice</name>
+  </publisher>
+</description>
