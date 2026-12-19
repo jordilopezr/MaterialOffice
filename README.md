@@ -138,5 +138,8 @@ python3 scripts/package_release.py
 - [x] **Phase 2 — Material Design 3 Rounded Icons (`.oxt`):** Light & Dark SVG pack overlaid locally on `colibre_svg` / `colibre_dark_svg`.
 - [x] **Phase 3 — Microsoft Office–style ergonomics (`.ui`):** key groups and commands in *Home* and *Layout* across Writer, Calc, Impress, and Draw.
 - [x] **Public release v0.5.0:** MaterialOffice rebrand, multi-distro detection, `package_release.py`, `quick-install.sh`, CI, and automated GitHub Releases.
-- [ ] Publish `MaterialOffice-MD3.oxt` on `extensions.libreoffice.org`.
-- [ ] Community AUR package (`PKGBUILD`) for Arch/Manjaro.
+- [ ] **LibreOffice Extensions Portal (`extensions.libreoffice.org`):** `MaterialOffice-MD3.oxt` submitted — awaiting review and approval.
+- [ ] **v0.6.0 — Dynamic MD3 Color Palettes *(in progress)*:** 5 tonal presets (`blue`, `teal`, `violet`, `green`, `graphite`) switchable via `--palette`, 10 built-in color schemes, and accent-matched SVG icons.
+- [ ] **v0.6.0 — Localization (i18n):** native LibreOffice translated tooltips across 100+ languages, localized Ribbon group labels, and bilingual CLI.
+- [ ] **v0.6.0 — Flatpak support:** automatic `org.libreoffice.LibreOffice` detection and Flatpak-compatible launcher.
+- [ ] **Community packaging:** AUR package (`PKGBUILD`) for Arch/Manjaro.
