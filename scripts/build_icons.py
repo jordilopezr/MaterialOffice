@@ -19,8 +19,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 OXT_ICONS_SRC_DIR = REPO_ROOT / "src" / "oxt-icons"
 
 
-def _find_base_zip(filename: str) -> Path | None:
-    for directory in find_config_dirs():
+def _find_base_zip(filename: str, runtime: str = "auto") -> Path | None:
+    for directory in find_config_dirs(runtime=runtime):
         candidate = directory / filename
         if candidate.is_file():
             return candidate
@@ -74,9 +74,9 @@ def build_icon_zip(palette: dict[str, str], base_zip: Path | None) -> tuple[byte
     return buf.getvalue(), len(catalog)
 
 
-def build_icons_oxt(tokens: dict, dist_dir: Path) -> tuple[Path, int]:
-    light_base = _find_base_zip("images_colibre_svg.zip")
-    dark_base = _find_base_zip("images_colibre_dark_svg.zip")
+def build_icons_oxt(tokens: dict, dist_dir: Path, runtime: str = "auto") -> tuple[Path, int]:
+    light_base = _find_base_zip("images_colibre_svg.zip", runtime=runtime)
+    dark_base = _find_base_zip("images_colibre_dark_svg.zip", runtime=runtime)
 
     light_bytes, count = build_icon_zip(tokens["light"]["icon_palette"], light_base)
     dark_bytes, _ = build_icon_zip(tokens["dark"]["icon_palette"], dark_base)

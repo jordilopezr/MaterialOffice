@@ -1,6 +1,6 @@
 # MaterialOffice — Material Design 3 para LibreOffice (Linux / GTK3)
 
-![Versión](https://img.shields.io/badge/version-0.5.0-0B57D0?style=flat-square)
+![Versión](https://img.shields.io/badge/version-0.6.0--dev-0B57D0?style=flat-square)
 ![Licencia](https://img.shields.io/badge/license-MIT-188038?style=flat-square)
 ![LibreOffice](https://img.shields.io/badge/LibreOffice-25.2%2B-18A303?style=flat-square)
 ![GTK3](https://img.shields.io/badge/GTK-3.24%2B-4A86CF?style=flat-square)
@@ -19,14 +19,23 @@
 | :---: | :---: |
 | ![Impress Dark Home](docs/screenshots/impress-dark-home.png) | ![Draw Dark Home](docs/screenshots/draw-dark-home.png) |
 
-## Qué incluye (v0.5.0)
+## Qué incluye (v0.6.0-dev)
 
-1. **Tokens centralizados (`tokens/md3-blue.json`):** única fuente de verdad para modo claro y oscuro.
+1. **5 paletas dinámicas Material Design 3 (`tokens/md3-*.json`):** única fuente de verdad para modo claro y oscuro, intercambiables al vuelo con `--palette`:
+
+   | Paleta | Clave `--palette` | Acento Light | Acento Dark |
+   | :--- | :--- | :---: | :---: |
+   | Blue (predeterminada) | `blue` | `#0B57D0` | `#A8C7FA` |
+   | Teal | `teal` | `#006A6A` | `#6AD8D6` |
+   | Violet | `violet` | `#6750A4` | `#D0BCFF` |
+   | Green | `green` | `#146C2E` | `#6DD58C` |
+   | Graphite | `graphite` | `#444746` | `#C4C7C5` |
+
 2. **Temas GTK3 aislados + override prioridad usuario (`800`):**
-   - `MaterialOffice-MD3-Light` y `MaterialOffice-MD3-Dark` sobre Adwaita (`gtk-contained.css` / `gtk-contained-dark.css`).
-   - El launcher `material-office` inyecta `gtk-3.0/gtk.css` en un `XDG_CONFIG_HOME` aislado para sobrescribir limpiamente el CSS interno (prioridad `600`) de LibreOffice 26.8: pestañas *pill*, Ribbon en tarjeta flotante redondeada, campos suaves, *scrollbars* finas y estados activos tonales.
+   - 10 temas `MaterialOffice-MD3-*` (5 paletas × Claro/Oscuro) sobre Adwaita (`gtk-contained.css` / `gtk-contained-dark.css`).
+   - El launcher `material-office` inyecta `overrides/<paleta>/<modo>.css` en un `XDG_CONFIG_HOME` aislado (`xdg-<paleta>-<modo>`) en nativo — o dentro del perfil GTK de la app Flatpak — para sobrescribir limpiamente el CSS interno (prioridad `600`) de LibreOffice 26.8 sin afectar a otras apps de GNOME.
 3. **Extensión multiplataforma de colores (`MaterialOffice-MD3.oxt`):**
-   - Registra **MaterialOffice MD3 Light** y **MaterialOffice MD3 Dark** en `Herramientas > Opciones > LibreOffice > Apariencia` (con contraste tonal WCAG AAA en encabezados seleccionados de Calc).
+   - Registra los **10 esquemas de color** (5 paletas × Claro/Oscuro) en `Herramientas > Opciones > LibreOffice > Apariencia` (con contraste tonal WCAG AA/AAA en botones y encabezados seleccionados de Calc).
    - Activa `NotebookbarColorTransparency = 255` y la interfaz **En pestañas (`notebookbar.ui`)** para Writer, Calc, Impress y Draw usando `oor:op="fuse"`.
 4. **Pack de iconos MD3 Rounded (`MaterialOffice-MD3-Icons.oxt`):**
    - **127 comandos × 3 tamaños (`16`, `24`, `32`) × 2 modos** (`materialoffice_md3_svg` y `materialoffice_md3_dark_svg`), superpuestos **localmente** sobre `colibre_svg` / `colibre_dark_svg` del sistema (>4.500 iconos cubiertos).
@@ -36,10 +45,16 @@
    - **Calc:** *Editing* (*AutoSum*, *Ordenar*, *AutoFiltro*, *Buscar*, *Limpiar*), *Sheet Tools* (*Inmovilizar paneles*, *Tabla dinámica*, *Gráfico*, *Comentario*) y *Sheet Options* en *Layout*.
    - **Impress:** *Insert & Draw* compacto (cuadrícula 2×3) + *Present* visibles sin `>>`; *Slide Design* y *Slide Views* en *Layout*.
    - **Draw:** *Shapes & Insert* + *Arrange* en *Home*; *Canvas & Zoom* en *Layout*.
-6. **Launcher aislado con auto-sync (`material-office`):**
-   - Detecta automáticamente el modo claro/oscuro de GNOME (`gsettings`) o acepta `--light` / `--dark` / `--auto` en cualquier orden antes de `--`.
+6. **Localización (i18n):**
+   - Los botones añadidos en la Ribbon omiten `tooltip-text` fijo para que **LibreOffice traduzca cada comando nativamente a 100+ idiomas**.
+   - Los 12 títulos de grupo propios se entregan en **6 idiomas** (`en`, `es`, `pt`, `fr`, `de`, `it` en `i18n/labels.json`), detectados automáticamente desde `ooLocale` o `LC_*`/`LANG` (`--lang auto|en|es|pt|fr|de|it`).
+   - Mensajes CLI bilingües (**Inglés / Español**) en todos los scripts.
+7. **Soporte nativo + Flatpak (`org.libreoffice.LibreOffice`):**
+   - Detecta automáticamente instalaciones nativas o Flatpak (`--runtime auto|native|flatpak`), construye un shadow `BRAND_SHARE_SUBDIR` apuntando a `/app/libreoffice` y gestiona extensiones `.oxt`, overrides de permisos y accesos `.desktop` de Flatpak.
+8. **Launcher aislado con auto-sync (`material-office`):**
+   - Detecta automáticamente el modo claro/oscuro de GNOME (`gsettings`) o acepta `--light` / `--dark` / `--auto` y `--palette` en cualquier orden antes de `--`.
    - Sincroniza atómicamente `CurrentColorScheme`, `LibreOfficeTheme`, `ApplicationAppearance` y `SymbolStyle` en `registrymodifications.xcu` cuando LibreOffice no está abierto (crea respaldo único `.materialoffice.bak`).
-7. **Instalador y desinstalador 100% reversibles (`install.sh` / `uninstall.sh`)** con limpieza automática de instalaciones previas legacy (*LibreTheme*).
+9. **Instalador y desinstalador 100% reversibles (`install.sh` / `uninstall.sh`)** con limpieza automática de instalaciones previas legacy (*LibreTheme*) y overrides de Flatpak.
 
 ## Requisitos y compatibilidad
 
@@ -86,6 +101,10 @@ Descarga `MaterialOffice-MD3-v0.5.0.oxt` desde **Releases** y ábrelo en LibreOf
 ## Opciones del instalador
 
 - `--mode auto|light|dark` — modo inicial (por defecto: `auto`).
+- `--palette blue|teal|violet|green|graphite` — paleta MD3 predeterminada y acento de iconos SVG (por defecto: `blue`).
+- `--lang auto|en|es|pt|fr|de|it` — idioma de las etiquetas de grupo de la Ribbon (por defecto: `auto`).
+- `--runtime auto|native|flatpak` — instalación de LibreOffice objetivo (por defecto: `auto`).
+- `--list-palettes` — muestra las paletas disponibles y sale.
 - `--dry-run` — compila y muestra las acciones sin tocar tu perfil.
 - `--no-icons` — mantiene los iconos del sistema (no instala `MaterialOffice-MD3-Icons.oxt`).
 - `--no-ribbon` — omite los parches de `notebookbar.ui`.
@@ -96,8 +115,10 @@ Descarga `MaterialOffice-MD3-v0.5.0.oxt` desde **Releases** y ábrelo en LibreOf
 
 ```bash
 material-office --light --writer
-material-office --calc --dark
-material-office --impress --auto     # sigue el modo claro/oscuro de GNOME
+material-office --calc --dark --palette teal
+material-office --impress --auto --palette violet   # sigue el modo claro/oscuro de GNOME
+material-office --runtime flatpak --dark            # abre LibreOffice Flatpak
+material-office --list-palettes
 ```
 
 - Flags adicionales: `--no-sync`, `--no-ribbon`, `--print-env`, `--help-material-office`.
@@ -139,7 +160,8 @@ python3 scripts/package_release.py
 - [x] **Fase 3 — Ergonomía tipo Microsoft Office (`.ui`):** grupos y comandos clave en *Home* y *Layout* de Writer, Calc, Impress y Draw.
 - [x] **Distribución pública v0.5.0:** rebranding a MaterialOffice, detección multi-distro, `package_release.py`, `quick-install.sh`, CI y Release automático en GitHub Actions.
 - [ ] **Portal de Extensiones de LibreOffice (`extensions.libreoffice.org`):** `MaterialOffice-MD3.oxt` enviado — a la espera de revisión y aprobación.
-- [ ] **v0.6.0 — Paletas dinámicas MD3 *(en desarrollo)*:** 5 presets tonales (`blue`, `teal`, `violet`, `green`, `graphite`) intercambiables con `--palette`, 10 esquemas de color integrados e iconos SVG con acento coordinado.
-- [ ] **v0.6.0 — Localización (i18n):** tooltips nativos traducidos por LibreOffice a más de 100 idiomas, títulos de grupo de la Ribbon localizados y CLI bilingüe.
-- [ ] **v0.6.0 — Soporte Flatpak:** detección automática de `org.libreoffice.LibreOffice` y launcher compatible con Flatpak.
+- [x] **v0.6.0 — Paletas dinámicas MD3 *(en rama `feat/v0.6.0`)*:** 5 presets tonales (`blue`, `teal`, `violet`, `green`, `graphite`) intercambiables con `--palette`, 10 esquemas de color integrados e iconos SVG con acento coordinado.
+- [x] **v0.6.0 — Localización (i18n) *(en rama `feat/v0.6.0`)*:** tooltips nativos traducidos por LibreOffice a más de 100 idiomas, etiquetas de grupo en 6 idiomas (`en`, `es`, `pt`, `fr`, `de`, `it`) y CLI bilingüe EN/ES.
+- [x] **v0.6.0 — Soporte Flatpak *(en rama `feat/v0.6.0`)*:** detección automática de `org.libreoffice.LibreOffice` y launcher/instalador/desinstalador compatibles con Flatpak.
+- [ ] **v0.7.0:** GUI GTK3 `MaterialOffice Settings`, detección oscura universal vía XDG Portal + acento Material You (`--seed`), ~250 iconos MD3 y empaquetado `.deb` / AUR.
 - [ ] **Empaquetado comunitario:** paquete AUR (`PKGBUILD`) para Arch/Manjaro.

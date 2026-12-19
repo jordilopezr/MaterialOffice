@@ -33,6 +33,7 @@ INCLUDE_ITEMS = (
     "install.sh",
     "uninstall.sh",
     "tokens",
+    "i18n",
     "src",
     "scripts",
     "docs",

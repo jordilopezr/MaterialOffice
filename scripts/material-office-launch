@@ -2,19 +2,21 @@
 set -euo pipefail
 
 # Isolated launcher for LibreOffice with MaterialOffice Material Design 3 (GTK3)
-# - Accepts MaterialOffice flags (--auto, --light, --dark, --palette, --list-palettes,
-#   --no-sync, --no-ribbon, --print-env) in any position before --.
+# - Supports both native LibreOffice installs and Flatpak (org.libreoffice.LibreOffice).
+# - Accepts MaterialOffice flags (--auto, --light, --dark, --palette, --runtime,
+#   --list-palettes, --no-sync, --no-ribbon, --print-env) in any position before --.
 # - Auto-syncs LibreOffice internal ColorScheme, Appearance, and SymbolStyle
 #   atomically when soffice.bin is not running.
 # - Loads MS Office-style Notebookbar .ui overrides in userspace via a symlink
 #   shadow directory passed as -env:BRAND_SHARE_SUBDIR=<relpath>.
-# - Uses an isolated XDG_CONFIG_HOME containing only symlinked profile dirs and
-#   gtk-3.0/gtk.css so MD3 loads at GTK_STYLE_PROVIDER_PRIORITY_USER (800),
-#   cleanly overriding LibreOffice 26.8's internal priority-600 CSS without
-#   affecting any other GNOME application.
+# - Uses an isolated XDG_CONFIG_HOME (native) or app-scoped GTK config (Flatpak)
+#   so MD3 loads at GTK_STYLE_PROVIDER_PRIORITY_USER (800) without affecting any
+#   other GNOME application.
 
+FLATPAK_APP_ID="org.libreoffice.LibreOffice"
 MODE=""
 PALETTE=""
+RUNTIME=""
 DO_SYNC=1
 DO_RIBBON=1
 PRINT_ENV=0
@@ -30,33 +32,68 @@ fi
 
 CONFIG_FILE="$REAL_XDG_CONFIG_HOME/material-office/mode"
 PALETTE_FILE="$REAL_XDG_CONFIG_HOME/material-office/palette"
+RUNTIME_FILE="$REAL_XDG_CONFIG_HOME/material-office/runtime"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/material-office"
 
+is_spanish() {
+  local loc="${MATERIALOFFICE_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
+  [[ "${loc,,}" == es* ]]
+}
+
 print_help() {
-  cat <<'EOF'
-Uso: material-office [--auto|--light|--dark] [--palette NOMBRE] [--list-palettes] [--no-sync] [--no-ribbon] [--print-env] [--] [opciones de libreoffice...]
+  if is_spanish; then
+    cat <<'EOF'
+Uso: material-office [--auto|--light|--dark] [--palette NOMBRE] [--runtime auto|native|flatpak] [--list-palettes] [--no-sync] [--no-ribbon] [--print-env] [--] [opciones de libreoffice...]
 
 Opciones de MaterialOffice (válidas en cualquier posición antes de --):
   --auto                    Detecta claro/oscuro desde GNOME (prefer-dark)
   --light                   Fuerza modo claro + iconos claros
   --dark                    Fuerza modo oscuro + iconos oscuros
   --palette NOMBRE          Paleta MD3: blue, teal, violet, green o graphite
+  --runtime MODO            Entorno LibreOffice: auto, native o flatpak
   --list-palettes           Lista las paletas MD3 disponibles y sale
   --no-sync                 No modifica registrymodifications.xcu antes de abrir
   --no-ribbon               No carga la Notebookbar estilo Office (usa la de sistema)
   --print-env               Prepara el entorno aislado, imprime variables y sale
   --help-material-office    Muestra esta ayuda y sale
 EOF
+  else
+    cat <<'EOF'
+Usage: material-office [--auto|--light|--dark] [--palette NAME] [--runtime auto|native|flatpak] [--list-palettes] [--no-sync] [--no-ribbon] [--print-env] [--] [libreoffice options...]
+
+MaterialOffice options (accepted in any position before --):
+  --auto                    Follow GNOME Light/Dark preference (prefer-dark)
+  --light                   Force Light mode + Light icons
+  --dark                    Force Dark mode + Dark icons
+  --palette NAME            MD3 palette: blue, teal, violet, green, or graphite
+  --runtime MODE            LibreOffice runtime: auto, native, or flatpak
+  --list-palettes           List available MD3 palettes and exit
+  --no-sync                 Skip updating registrymodifications.xcu before launch
+  --no-ribbon               Skip Office-style Notebookbar overrides (use system UI)
+  --print-env               Prepare isolated env, print resolved variables, and exit
+  --help-material-office    Show this help message and exit
+EOF
+  fi
 }
 
 list_palettes() {
-  cat <<'EOF'
+  if is_spanish; then
+    cat <<'EOF'
 blue      Blue      (Google Blue — predeterminada)
 teal      Teal      (Verde azulado MD3)
 violet    Violet    (Violeta tonal MD3)
 green     Green     (Verde esmeralda MD3)
 graphite  Graphite  (Neutro minimalista MD3)
 EOF
+  else
+    cat <<'EOF'
+blue      Blue      (Google Blue — default)
+teal      Teal      (MD3 tonal teal)
+violet    Violet    (MD3 tonal violet)
+green     Green     (MD3 tonal green)
+graphite  Graphite  (Minimal neutral MD3)
+EOF
+  fi
 }
 
 resolve_lo_bin() {
@@ -99,7 +136,11 @@ while [[ $# -gt 0 ]]; do
       ;;
     --palette)
       if [[ $# -lt 2 ]]; then
-        echo "Error: --palette requiere un nombre (blue|teal|violet|green|graphite)" >&2
+        if is_spanish; then
+          echo "Error: --palette requiere un nombre (blue|teal|violet|green|graphite)" >&2
+        else
+          echo "Error: --palette requires a name (blue|teal|violet|green|graphite)" >&2
+        fi
         exit 1
       fi
       PALETTE="$2"
@@ -107,6 +148,22 @@ while [[ $# -gt 0 ]]; do
       ;;
     --palette=*)
       PALETTE="${1#*=}"
+      shift
+      ;;
+    --runtime)
+      if [[ $# -lt 2 ]]; then
+        if is_spanish; then
+          echo "Error: --runtime requiere auto, native o flatpak" >&2
+        else
+          echo "Error: --runtime requires auto, native, or flatpak" >&2
+        fi
+        exit 1
+      fi
+      RUNTIME="$2"
+      shift 2
+      ;;
+    --runtime=*)
+      RUNTIME="${1#*=}"
       shift
       ;;
     --list-palettes)
@@ -182,10 +239,49 @@ fi
 case "$PALETTE" in
   blue|teal|violet|green|graphite) ;;
   *)
-    echo "Error: paleta desconocida '$PALETTE'. Opciones válidas: blue, teal, violet, green, graphite" >&2
+    if is_spanish; then
+      echo "Error: paleta desconocida '$PALETTE'. Opciones válidas: blue, teal, violet, green, graphite" >&2
+    else
+      echo "Error: unknown palette '$PALETTE'. Valid options: blue, teal, violet, green, graphite" >&2
+    fi
     exit 1
     ;;
 esac
+
+if [[ -z "$RUNTIME" && -f "$RUNTIME_FILE" ]]; then
+  RAW_RUNTIME="$(tr -d '[:space:]' < "$RUNTIME_FILE")"
+  case "$RAW_RUNTIME" in
+    auto|native|flatpak) RUNTIME="$RAW_RUNTIME" ;;
+  esac
+fi
+
+if [[ -z "$RUNTIME" ]]; then
+  RUNTIME="auto"
+fi
+
+case "$RUNTIME" in
+  auto|native|flatpak) ;;
+  *)
+    if is_spanish; then
+      echo "Error: runtime desconocido '$RUNTIME'. Opciones válidas: auto, native, flatpak" >&2
+    else
+      echo "Error: unknown runtime '$RUNTIME'. Valid options: auto, native, flatpak" >&2
+    fi
+    exit 1
+    ;;
+esac
+
+if [[ "$RUNTIME" == "auto" ]]; then
+  if resolve_lo_bin >/dev/null 2>&1; then
+    RUNTIME="native"
+  elif [[ -n "${MATERIALOFFICE_FLATPAK_BASE:-}" ]]; then
+    RUNTIME="flatpak"
+  elif command -v flatpak >/dev/null 2>&1 && flatpak info "$FLATPAK_APP_ID" >/dev/null 2>&1; then
+    RUNTIME="flatpak"
+  else
+    RUNTIME="native"
+  fi
+fi
 
 if [[ "$MODE" == "dark" ]]; then
   MODE_TITLE="Dark"
@@ -203,6 +299,12 @@ case "$PALETTE" in
   graphite) GTK_THEME_NAME="MaterialOffice-MD3-Graphite-${MODE_TITLE}" ;;
 esac
 
+if [[ "$RUNTIME" == "flatpak" ]]; then
+  LO_PROFILE_DIR="$HOME/.var/app/$FLATPAK_APP_ID/config/libreoffice/4"
+else
+  LO_PROFILE_DIR="$REAL_XDG_CONFIG_HOME/libreoffice/4"
+fi
+
 # Auto-sync LibreOffice internal ColorScheme / Appearance / SymbolStyle
 SYNC_EXECUTED=0
 SYNC_SCRIPT="$DATA_DIR/sync_profile.py"
@@ -214,7 +316,7 @@ if [[ "$DO_SYNC" -eq 1 && -f "$SYNC_SCRIPT" ]]; then
     fi
   fi
   if [[ "$LO_RUNNING" -eq 0 ]]; then
-    SYNC_ARGS=(--mode "$MODE" --palette "$PALETTE" --profile-dir "$REAL_XDG_CONFIG_HOME/libreoffice/4")
+    SYNC_ARGS=(--mode "$MODE" --palette "$PALETTE" --profile-dir "$LO_PROFILE_DIR")
     if [[ -f "$DATA_DIR/palettes.json" ]]; then
       SYNC_ARGS+=(--palettes "$DATA_DIR/palettes.json")
     fi
@@ -232,37 +334,59 @@ OVERRIDE_CSS="$DATA_DIR/overrides/${PALETTE}/${MODE}.css"
 if [[ ! -f "$OVERRIDE_CSS" && "$PALETTE" == "blue" ]]; then
   OVERRIDE_CSS="$DATA_DIR/overrides/${MODE}.css"
 fi
-if [[ -f "$OVERRIDE_CSS" ]]; then
-  ISOLATED_XDG="$REAL_XDG_CONFIG_HOME/material-office/xdg-${PALETTE}-${MODE}"
-  mkdir -p "$ISOLATED_XDG/gtk-3.0" "$REAL_XDG_CONFIG_HOME/libreoffice"
 
-  ln -sfn "$OVERRIDE_CSS" "$ISOLATED_XDG/gtk-3.0/gtk.css"
-  cat > "$ISOLATED_XDG/gtk-3.0/settings.ini" <<EOF
+EFFECTIVE_XDG_CONFIG_HOME=""
+if [[ "$RUNTIME" == "flatpak" ]]; then
+  FLATPAK_GTK_DIR="$HOME/.var/app/$FLATPAK_APP_ID/config/gtk-3.0"
+  if [[ -f "$OVERRIDE_CSS" ]]; then
+    mkdir -p "$FLATPAK_GTK_DIR"
+    ln -sfn "$OVERRIDE_CSS" "$FLATPAK_GTK_DIR/gtk.css"
+    cat > "$FLATPAK_GTK_DIR/settings.ini" <<EOF
+# Managed by MaterialOffice
+[Settings]
+gtk-theme-name=$GTK_THEME_NAME
+gtk-application-prefer-dark-theme=$PREFER_DARK
+EOF
+  fi
+  EFFECTIVE_XDG_CONFIG_HOME="$HOME/.var/app/$FLATPAK_APP_ID/config"
+else
+  if [[ -f "$OVERRIDE_CSS" ]]; then
+    ISOLATED_XDG="$REAL_XDG_CONFIG_HOME/material-office/xdg-${PALETTE}-${MODE}"
+    mkdir -p "$ISOLATED_XDG/gtk-3.0" "$REAL_XDG_CONFIG_HOME/libreoffice"
+
+    ln -sfn "$OVERRIDE_CSS" "$ISOLATED_XDG/gtk-3.0/gtk.css"
+    cat > "$ISOLATED_XDG/gtk-3.0/settings.ini" <<EOF
 [Settings]
 gtk-theme-name=$GTK_THEME_NAME
 gtk-application-prefer-dark-theme=$PREFER_DARK
 EOF
 
-  ln -sfn "$REAL_XDG_CONFIG_HOME/libreoffice" "$ISOLATED_XDG/libreoffice"
+    ln -sfn "$REAL_XDG_CONFIG_HOME/libreoffice" "$ISOLATED_XDG/libreoffice"
 
-  for item in dconf fontconfig ibus user-dirs.dirs user-dirs.locale; do
-    if [[ -e "$REAL_XDG_CONFIG_HOME/$item" ]]; then
-      ln -sfn "$REAL_XDG_CONFIG_HOME/$item" "$ISOLATED_XDG/$item"
+    for item in dconf fontconfig ibus user-dirs.dirs user-dirs.locale; do
+      if [[ -e "$REAL_XDG_CONFIG_HOME/$item" ]]; then
+        ln -sfn "$REAL_XDG_CONFIG_HOME/$item" "$ISOLATED_XDG/$item"
+      fi
+    done
+
+    if [[ -e "$REAL_XDG_CONFIG_HOME/gtk-3.0/bookmarks" ]]; then
+      ln -sfn "$REAL_XDG_CONFIG_HOME/gtk-3.0/bookmarks" "$ISOLATED_XDG/gtk-3.0/bookmarks"
     fi
-  done
 
-  if [[ -e "$REAL_XDG_CONFIG_HOME/gtk-3.0/bookmarks" ]]; then
-    ln -sfn "$REAL_XDG_CONFIG_HOME/gtk-3.0/bookmarks" "$ISOLATED_XDG/gtk-3.0/bookmarks"
+    export XDG_CONFIG_HOME="$ISOLATED_XDG"
+    EFFECTIVE_XDG_CONFIG_HOME="$ISOLATED_XDG"
   fi
-
-  export XDG_CONFIG_HOME="$ISOLATED_XDG"
 fi
 
 BRAND_SHARE_REL=""
 SETUP_SHARE_SCRIPT="$DATA_DIR/setup_lo_share.py"
 if [[ "$DO_RIBBON" -eq 1 && -f "$SETUP_SHARE_SCRIPT" && -d "$DATA_DIR/notebookbar" ]]; then
   if command -v python3 >/dev/null 2>&1; then
-    BRAND_SHARE_REL="$(python3 "$SETUP_SHARE_SCRIPT" --notebookbar-dir "$DATA_DIR/notebookbar" --dest "$DATA_DIR/lo-share" --print-relpath 2>/dev/null || true)"
+    if [[ "$RUNTIME" == "flatpak" ]]; then
+      BRAND_SHARE_REL="$(python3 "$SETUP_SHARE_SCRIPT" --runtime flatpak --notebookbar-dir "$DATA_DIR/notebookbar" --dest "$DATA_DIR/lo-share-flatpak" --print-relpath 2>/dev/null || true)"
+    else
+      BRAND_SHARE_REL="$(python3 "$SETUP_SHARE_SCRIPT" --runtime native --notebookbar-dir "$DATA_DIR/notebookbar" --dest "$DATA_DIR/lo-share" --print-relpath 2>/dev/null || true)"
+    fi
     if [[ -n "$BRAND_SHARE_REL" ]]; then
       LO_ENV_ARGS+=("-env:BRAND_SHARE_SUBDIR=$BRAND_SHARE_REL")
     fi
@@ -273,18 +397,32 @@ export SAL_USE_VCLPLUGIN=gtk3
 export GTK_THEME="$GTK_THEME_NAME"
 
 if [[ "$PRINT_ENV" -eq 1 ]]; then
+  printf 'RUNTIME=%s\n' "$RUNTIME"
   printf 'SAL_USE_VCLPLUGIN=%s\n' "$SAL_USE_VCLPLUGIN"
   printf 'PALETTE=%s\n' "$PALETTE"
   printf 'GTK_THEME=%s\n' "$GTK_THEME"
-  printf 'XDG_CONFIG_HOME=%s\n' "${XDG_CONFIG_HOME:-}"
+  printf 'XDG_CONFIG_HOME=%s\n' "$EFFECTIVE_XDG_CONFIG_HOME"
   printf 'BRAND_SHARE_SUBDIR=%s\n' "$BRAND_SHARE_REL"
   printf 'SYNC_EXECUTED=%s\n' "$SYNC_EXECUTED"
   printf 'LO_ARGS=%s\n' "${LO_ARGS[*]:-}"
   exit 0
 fi
 
+if [[ "$RUNTIME" == "flatpak" ]]; then
+  exec flatpak run \
+    --env=SAL_USE_VCLPLUGIN=gtk3 \
+    --env=GTK_THEME="$GTK_THEME_NAME" \
+    --filesystem=xdg-data/themes:ro \
+    --filesystem=xdg-data/material-office:ro \
+    "$FLATPAK_APP_ID" "${LO_ENV_ARGS[@]}" "${LO_ARGS[@]}"
+fi
+
 LO_BIN="$(resolve_lo_bin)" || {
-  echo "Error: no se encontró el ejecutable de LibreOffice (libreoffice o soffice)." >&2
+  if is_spanish; then
+    echo "Error: no se encontró el ejecutable de LibreOffice (libreoffice o soffice)." >&2
+  else
+    echo "Error: could not locate LibreOffice executable (libreoffice or soffice)." >&2
+  fi
   exit 1
 }
 

@@ -11,8 +11,14 @@ LOCAL_TARBALL=""
 LOCAL_CHECKSUMS=""
 INSTALL_ARGS=()
 
+is_spanish() {
+  local loc="${MATERIALOFFICE_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
+  [[ "${loc,,}" == es* ]]
+}
+
 usage() {
-  cat <<'EOF'
+  if is_spanish; then
+    cat <<'EOF'
 Uso: quick-install.sh [opciones] [-- opciones para install.sh]
 
 Opciones:
@@ -22,9 +28,24 @@ Opciones:
   --local-checksums PATH     Usa un SHA256SUMS.txt local (junto con --local-tarball)
   -h, --help                 Muestra esta ayuda
 
-Cualquier otra opción (--mode, --dry-run, --no-icons, --no-ribbon, --no-desktop, --no-oxt)
+Cualquier otra opción (--mode, --palette, --lang, --runtime, --dry-run, --no-icons, --no-ribbon, --no-desktop, --no-oxt)
 se reenvía directamente a ./install.sh.
 EOF
+  else
+    cat <<'EOF'
+Usage: quick-install.sh [options] [-- install.sh options]
+
+Options:
+  --repo OWNER/REPO          GitHub repository (or MATERIALOFFICE_REPO env var)
+  --version vX.Y.Z|latest    Release tag to install (default: latest)
+  --local-tarball PATH       Use a local .tar.gz archive (skip download)
+  --local-checksums PATH     Use a local SHA256SUMS.txt (with --local-tarball)
+  -h, --help                 Show this help message
+
+Any other flags (--mode, --palette, --lang, --runtime, --dry-run, --no-icons, --no-ribbon, --no-desktop, --no-oxt)
+are forwarded directly to ./install.sh.
+EOF
+  fi
 }
 
 while [[ $# -gt 0 ]]; do

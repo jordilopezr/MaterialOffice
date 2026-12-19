@@ -11,6 +11,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [
 - **Cambio de paleta en tiempo de ejecución** mediante `--palette blue|teal|violet|green|graphite` y `--list-palettes` en `material-office` y `install.sh` (aislando los overrides CSS en `overrides/<paleta>/<modo>.css` y `xdg-<paleta>-<modo>`).
 - **Acentos SVG coordinados:** `scripts/build.py --palette <nombre>` tiñe los 127 iconos MD3 Rounded con el color de acento de la paleta seleccionada.
 - **Soporte `--palette` / `--palettes` en `scripts/sync_profile.py`** y manifiesto `dist/share/palettes.json`.
+- **Localización (i18n):**
+  - Se omiten los `tooltip-text` fijos en inglés en los botones `mo_*` de `notebookbar.ui` para que LibreOffice traduzca automáticamente todos los comandos a **100+ idiomas**.
+  - Diccionario `i18n/labels.json` + helper `scripts/i18n.py` para los **12 títulos de grupo nuevos de la Ribbon** en 6 idiomas (`en`, `es`, `pt`, `fr`, `de`, `it`), con detección automática desde `ooLocale` en `registrymodifications.xcu` o variables `LC_*`/`LANG` (`--lang auto|en|es|pt|fr|de|it`).
+  - **CLI bilingüe (EN/ES)** en `install.sh`, `uninstall.sh`, `material-office-launch` y `quick-install.sh`.
+- **Soporte para LibreOffice Flatpak (`org.libreoffice.LibreOffice`):**
+  - Detección automática en `scripts/lo_paths.py` y flag `--runtime auto|native|flatpak` en `build.py`, `setup_lo_share.py`, `install.sh` y `material-office`.
+  - Shadow `BRAND_SHARE_SUBDIR` específico para Flatpak (`lo-share-flatpak` apuntando a `/app/libreoffice/share/...`).
+  - Overrides de permisos persistentes (`xdg-data/themes:ro`, `xdg-data/material-office:ro`), instalación/desinstalación de `.oxt` vía `flatpak run --command=/app/libreoffice/program/unopkg`, CSS GTK3 dentro del perfil de la app Flatpak y limpieza limpia en `uninstall.sh`.
 
 ## [0.5.0] - 2026-12-19
 

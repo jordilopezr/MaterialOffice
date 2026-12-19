@@ -20,7 +20,13 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from icons_catalog import render_catalog
-from lo_paths import find_libreoffice_base, find_libreoffice_bin
+from i18n import SUPPORTED_LANGS, detect_lang
+from lo_paths import (
+    FLATPAK_APP_ID,
+    FLATPAK_SANDBOX_LO_BASE,
+    find_libreoffice_base,
+    find_libreoffice_bin,
+)
 from palettes import PALETTE_ORDER, load_all_palettes
 
 
@@ -70,6 +76,7 @@ def run_build() -> None:
     check("dist/share/lo_paths.py exists", (DIST_DIR / "share" / "lo_paths.py").is_file())
     check("dist/share/tokens.json exists", (DIST_DIR / "share" / "tokens.json").is_file())
     check("dist/share/palettes.json exists", (DIST_DIR / "share" / "palettes.json").is_file())
+    check("dist/share/i18n.py exists", (DIST_DIR / "share" / "i18n.py").is_file())
 
 
 def verify_tokens_and_oxt() -> None:
@@ -964,6 +971,252 @@ def verify_unopkg_lifecycle() -> None:
 
 
 
+def verify_i18n() -> None:
+    labels_data = json.loads((REPO_ROOT / "i18n" / "labels.json").read_text(encoding="utf-8"))
+    check(
+        "i18n/labels.json defines all 6 supported languages",
+        all(lang in labels_data for lang in SUPPORTED_LANGS),
+        str(list(labels_data.keys())),
+    )
+    en_keys = set(labels_data["en"].keys())
+    check("i18n/labels.json has 12 Ribbon group keys", len(en_keys) == 12, str(len(en_keys)))
+    for lang in SUPPORTED_LANGS:
+        vals = labels_data[lang]
+        check(
+            f"i18n/labels.json {lang} key parity and non-empty values",
+            set(vals.keys()) == en_keys and all(isinstance(v, str) and v.strip() for v in vals.values()),
+        )
+
+    # Priority check for detect_lang()
+    tmp_dir = Path(tempfile.mkdtemp(prefix="material-office-i18n-"))
+    try:
+        user_dir = tmp_dir / "user"
+        user_dir.mkdir(parents=True, exist_ok=True)
+        (user_dir / "registrymodifications.xcu").write_text(
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<oor:items xmlns:oor="http://openoffice.org/2001/registry">\n'
+            '  <item oor:path="/org.openoffice.Setup/L10N">'
+            '<prop oor:name="ooLocale" oor:op="fuse"><value>de-DE</value></prop></item>\n'
+            '</oor:items>\n',
+            encoding="utf-8",
+        )
+        check(
+            "detect_lang explicit requested wins",
+            detect_lang("fr", profile_dirs=[tmp_dir], env={"MATERIALOFFICE_LANG": "es", "LC_ALL": "it_IT.UTF-8"}) == "fr",
+        )
+        check(
+            "detect_lang MATERIALOFFICE_LANG beats ooLocale",
+            detect_lang("auto", profile_dirs=[tmp_dir], env={"MATERIALOFFICE_LANG": "es_CL.UTF-8", "LC_ALL": "it_IT.UTF-8"}) == "es",
+        )
+        check(
+            "detect_lang ooLocale beats LC_ALL",
+            detect_lang("auto", profile_dirs=[tmp_dir], env={"LC_ALL": "it_IT.UTF-8"}) == "de",
+        )
+        check(
+            "detect_lang LC_ALL used when no ooLocale",
+            detect_lang("auto", profile_dirs=[], env={"LC_ALL": "pt_BR.UTF-8"}) == "pt",
+        )
+        check(
+            "detect_lang falls back to en",
+            detect_lang("auto", profile_dirs=[], env={"LANG": "C"}) == "en",
+        )
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    # Zero mo_* GtkToolButton elements may emit hardcoded tooltip-text
+    for mod in ("swriter", "scalc", "simpress", "sdraw"):
+        root = ET.parse(DIST_DIR / "notebookbar" / mod / "notebookbar.ui").getroot()
+        bad_tooltips = []
+        for el in root.iter("object"):
+            oid = el.attrib.get("id", "")
+            if oid.startswith("mo_") and el.attrib.get("class") == "GtkToolButton":
+                for prop in el.findall("property"):
+                    if prop.attrib.get("name") == "tooltip-text":
+                        bad_tooltips.append(oid)
+        check(
+            f"{mod} mo_* buttons omit hardcoded tooltip-text (native LO translation)",
+            len(bad_tooltips) == 0,
+            f"found={bad_tooltips}",
+        )
+
+    # Verify build.py --lang es & --lang fr produce localized Ribbon group labels
+    es_build = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "build.py"), "--lang", "es"],
+        cwd=REPO_ROOT, capture_output=True, text=True,
+    )
+    check("build.py --lang es exits 0", es_build.returncode == 0, es_build.stderr.strip())
+    for mod, expected_label in (
+        ("swriter", "Edición"),
+        ("scalc", "Herramientas de hoja"),
+        ("simpress", "Presentar"),
+        ("sdraw", "Organizar"),
+    ):
+        ui_text = (DIST_DIR / "notebookbar" / mod / "notebookbar.ui").read_text(encoding="utf-8")
+        check(f"{mod} --lang es contains '{expected_label}'", expected_label in ui_text)
+
+    fr_build = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "build.py"), "--lang", "fr"],
+        cwd=REPO_ROOT, capture_output=True, text=True,
+    )
+    check("build.py --lang fr exits 0", fr_build.returncode == 0, fr_build.stderr.strip())
+    check(
+        "simpress --lang fr contains 'Présenter'",
+        "Présenter" in (DIST_DIR / "notebookbar" / "simpress" / "notebookbar.ui").read_text(encoding="utf-8"),
+    )
+
+    # Restore default blue + en build
+    restore_res = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "build.py"), "--palette", "blue", "--lang", "en"],
+        cwd=REPO_ROOT, capture_output=True, text=True,
+    )
+    check("build.py --palette blue --lang en restore exits 0", restore_res.returncode == 0, restore_res.stderr.strip())
+
+    # Bilingual EN / ES CLI help checks
+    for rel, flag in (
+        ("install.sh", "--help"),
+        ("uninstall.sh", "--help"),
+        ("scripts/material-office-launch", "--help-material-office"),
+        ("scripts/quick-install.sh", "--help"),
+    ):
+        en_env = os.environ.copy()
+        en_env.pop("MATERIALOFFICE_LANG", None)
+        en_env["LC_ALL"] = "en_US.UTF-8"
+        en_res = subprocess.run(["bash", str(REPO_ROOT / rel), flag], capture_output=True, text=True, env=en_env)
+        check(f"{rel} {flag} EN output", en_res.returncode == 0 and "Usage:" in en_res.stdout, en_res.stdout[:120])
+
+        es_env = os.environ.copy()
+        es_env.pop("MATERIALOFFICE_LANG", None)
+        es_env["LC_ALL"] = "es_ES.UTF-8"
+        es_res = subprocess.run(["bash", str(REPO_ROOT / rel), flag], capture_output=True, text=True, env=es_env)
+        check(f"{rel} {flag} ES output", es_res.returncode == 0 and "Uso:" in es_res.stdout, es_res.stdout[:120])
+
+
+def verify_flatpak_mock() -> None:
+    tmp_dir = Path(tempfile.mkdtemp(prefix="material-office-flatpak-"))
+    try:
+        native_base = find_libreoffice_base(runtime="native")
+        mock_fp = tmp_dir / "mock-flatpak"
+        mock_fp.mkdir(parents=True, exist_ok=True)
+        (mock_fp / "share").symlink_to(native_base / "share")
+
+        home_dir = tmp_dir / "home"
+        data_dir = home_dir / ".local" / "share" / "material-office"
+        for pname in ("blue", "teal"):
+            (data_dir / "overrides" / pname).mkdir(parents=True, exist_ok=True)
+            for mode in ("light", "dark"):
+                shutil.copyfile(
+                    DIST_DIR / "gtk-overrides" / pname / f"{mode}.css",
+                    data_dir / "overrides" / pname / f"{mode}.css",
+                )
+        for fname in ("setup_lo_share.py", "lo_paths.py", "sync_profile.py", "i18n.py", "tokens.json", "palettes.json"):
+            shutil.copyfile(DIST_DIR / "share" / fname, data_dir / fname)
+        for mod in ("swriter", "scalc", "simpress", "sdraw"):
+            mod_dir = data_dir / "notebookbar" / mod
+            mod_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(DIST_DIR / "notebookbar" / mod / "notebookbar.ui", mod_dir / "notebookbar.ui")
+
+        env = os.environ.copy()
+        env["HOME"] = str(home_dir)
+        env["MATERIALOFFICE_FLATPAK_BASE"] = str(mock_fp)
+        env["MATERIALOFFICE_SKIP_PGREP"] = "1"
+        env.pop("XDG_CONFIG_HOME", None)
+        env.pop("XDG_DATA_HOME", None)
+
+        # Verify lo_paths resolves mock Flatpak base
+        old_fp_env = os.environ.get("MATERIALOFFICE_FLATPAK_BASE")
+        os.environ["MATERIALOFFICE_FLATPAK_BASE"] = str(mock_fp)
+        try:
+            check(
+                "lo_paths.find_libreoffice_base(runtime='flatpak') detects mock",
+                find_libreoffice_base(runtime="flatpak").resolve() == mock_fp.resolve(),
+            )
+        finally:
+            if old_fp_env is None:
+                os.environ.pop("MATERIALOFFICE_FLATPAK_BASE", None)
+            else:
+                os.environ["MATERIALOFFICE_FLATPAK_BASE"] = old_fp_env
+
+        # Verify setup_lo_share.py --runtime flatpak points symlinks to /app/libreoffice
+        fp_shadow = data_dir / "lo-share-flatpak"
+        sh_res = subprocess.run(
+            [
+                sys.executable,
+                str(data_dir / "setup_lo_share.py"),
+                "--runtime", "flatpak",
+                "--notebookbar-dir", str(data_dir / "notebookbar"),
+                "--dest", str(fp_shadow),
+                "--print-relpath",
+            ],
+            capture_output=True, text=True, env=env,
+        )
+        fp_rel = sh_res.stdout.strip()
+        check(
+            "setup_lo_share.py --runtime flatpak exits 0 with non-empty relpath",
+            sh_res.returncode == 0 and bool(fp_rel),
+            sh_res.stderr.strip() or sh_res.stdout.strip(),
+        )
+        compact_link = fp_shadow / "config" / "soffice.cfg" / "modules" / "scalc" / "ui" / "notebookbar_compact.ui"
+        check(
+            "Flatpak shadow sibling symlink targets /app/libreoffice/share/...",
+            compact_link.is_symlink() and str(os.readlink(compact_link)).startswith(f"{FLATPAK_SANDBOX_LO_BASE}/share/"),
+            str(os.readlink(compact_link)) if compact_link.is_symlink() else "not a symlink",
+        )
+        patched_link = fp_shadow / "config" / "soffice.cfg" / "modules" / "scalc" / "ui" / "notebookbar.ui"
+        check(
+            "Flatpak shadow patched notebookbar.ui targets local override",
+            patched_link.is_symlink() and patched_link.resolve() == (data_dir / "notebookbar" / "scalc" / "notebookbar.ui").resolve(),
+        )
+
+        # Verify launcher --runtime flatpak --palette teal --dark --print-env
+        l_res = subprocess.run(
+            [
+                str(DIST_DIR / "bin" / "material-office"),
+                "--runtime", "flatpak",
+                "--palette", "teal",
+                "--dark",
+                "--print-env",
+            ],
+            capture_output=True, text=True, env=env,
+        )
+        parsed = dict(line.split("=", 1) for line in l_res.stdout.strip().splitlines() if "=" in line)
+        check(
+            "material-office --runtime flatpak --palette teal --dark sets RUNTIME/GTK_THEME/relpath",
+            l_res.returncode == 0
+            and parsed.get("RUNTIME") == "flatpak"
+            and parsed.get("GTK_THEME") == "MaterialOffice-MD3-Teal-Dark"
+            and bool(parsed.get("BRAND_SHARE_SUBDIR")),
+            str(parsed) + " " + l_res.stderr,
+        )
+        fp_gtk_dir = home_dir / ".var" / "app" / FLATPAK_APP_ID / "config" / "gtk-3.0"
+        check(
+            "Flatpak launcher symlinks gtk.css inside app config",
+            (fp_gtk_dir / "gtk.css").is_symlink()
+            and (fp_gtk_dir / "gtk.css").resolve() == (data_dir / "overrides" / "teal" / "dark.css").resolve(),
+        )
+        fp_settings = (fp_gtk_dir / "settings.ini").read_text(encoding="utf-8")
+        check(
+            "Flatpak launcher writes managed settings.ini",
+            "# Managed by MaterialOffice" in fp_settings and "gtk-theme-name=MaterialOffice-MD3-Teal-Dark" in fp_settings,
+            fp_settings,
+        )
+        fp_reg = home_dir / ".var" / "app" / FLATPAK_APP_ID / "config" / "libreoffice" / "4" / "user" / "registrymodifications.xcu"
+        fp_props = _read_reg_props(fp_reg)
+        check(
+            "Flatpak launcher syncs Teal Dark into Flatpak profile",
+            fp_props.get(("/org.openoffice.Office.UI/ColorScheme", "CurrentColorScheme")) == "MaterialOffice MD3 Teal Dark",
+            str(fp_props),
+        )
+
+        # Verify install.sh --runtime flatpak --dry-run exits 0
+        inst_res = subprocess.run(
+            ["bash", str(REPO_ROOT / "install.sh"), "--runtime", "flatpak", "--dry-run"],
+            cwd=REPO_ROOT, capture_output=True, text=True, env=env,
+        )
+        check("install.sh --runtime flatpak --dry-run exits 0", inst_res.returncode == 0, inst_res.stderr.strip())
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def verify_release_and_quick_install() -> None:
     tokens = json.loads((REPO_ROOT / "tokens" / "md3-blue.json").read_text(encoding="utf-8"))
     version = tokens["meta"]["version"]
@@ -1014,6 +1267,13 @@ def verify_release_and_quick_install() -> None:
         qi_res.stderr.strip() or qi_res.stdout[-400:],
     )
 
+    import tarfile
+    with tarfile.open(tar_path, "r:gz") as tf:
+        members = set(tf.getnames())
+    prefix = f"MaterialOffice-v{version}"
+    for required in ("i18n/labels.json", "scripts/i18n.py", "README.md", "README.es.md"):
+        check(f"{tar_path.name} includes {required}", f"{prefix}/{required}" in members)
+
 
 def main() -> None:
     run_build()
@@ -1025,6 +1285,8 @@ def main() -> None:
     verify_profile_sync()
     verify_shell_scripts()
     verify_unopkg_lifecycle()
+    verify_i18n()
+    verify_flatpak_mock()
     verify_release_and_quick_install()
     print("\nALL CHECKS PASSED")
 

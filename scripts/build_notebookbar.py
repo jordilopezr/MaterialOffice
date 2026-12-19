@@ -11,11 +11,12 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from i18n import load_labels
 from lo_paths import find_config_dirs
 
 
-def _find_ui_file(module: str) -> Path:
-    for cfg_dir in find_config_dirs():
+def _find_ui_file(module: str, runtime: str = "auto") -> Path:
+    for cfg_dir in find_config_dirs(runtime=runtime):
         candidate = cfg_dir / "soffice.cfg" / "modules" / module / "ui" / "notebookbar.ui"
         if candidate.is_file():
             return candidate
@@ -28,13 +29,19 @@ def _prop(parent: ET.Element, name: str, value: str, **attrs: str) -> ET.Element
     return el
 
 
-def make_tool_button(btn_id: str, action_name: str, tooltip: str | None = None) -> ET.Element:
+def make_tool_button(
+    btn_id: str,
+    action_name: str,
+    tooltip: str | None = None,
+    force_tooltip: bool = False,
+) -> ET.Element:
     child = ET.Element("child")
     btn = ET.SubElement(child, "object", {"class": "GtkToolButton", "id": btn_id})
     _prop(btn, "visible", "True")
     _prop(btn, "can-focus", "False")
     _prop(btn, "action-name", action_name)
-    if tooltip:
+    # Omit tooltip-text by default so LibreOffice translates buttons natively into 100+ languages.
+    if force_tooltip and tooltip:
         _prop(btn, "tooltip-text", tooltip)
     packing = ET.SubElement(child, "packing")
     _prop(packing, "expand", "False")
@@ -163,7 +170,8 @@ def _next_position(container: ET.Element) -> int:
     return sum(1 for ch in container if ch.tag == "child")
 
 
-def patch_writer(root: ET.Element) -> None:
+def patch_writer(root: ET.Element, labels: dict[str, str] | None = None) -> None:
+    lbl = labels if labels is not None else load_labels("en")
     pmhb_home = _find_by_id(root, "pmhbHome")
 
     # 1. Home -> Paragraph: surface Borders right next to Shading
@@ -186,7 +194,7 @@ def patch_writer(root: ET.Element) -> None:
     editing_group = make_group_grid(
         grid_id="mo_gdWriterHomeEditing",
         label_id="mo_lbWriterHomeEditing",
-        label_text="Editing",
+        label_text=lbl["writer_editing"],
         children=[
             make_separator("mo_sepWriterHomeEditing", left=0, top=0, height=3),
             make_toolbox(
@@ -230,7 +238,7 @@ def patch_writer(root: ET.Element) -> None:
     hf_group = make_group_grid(
         grid_id="mo_gdWriterLayoutHF",
         label_id="mo_lbWriterLayoutHF",
-        label_text="Header & Footer",
+        label_text=lbl["writer_header_footer"],
         children=[
             make_separator("mo_sepWriterLayoutHF", left=0, top=0, height=3),
             make_toolbox(
@@ -267,14 +275,15 @@ def patch_writer(root: ET.Element) -> None:
     pmhb_layout.append(hf_group)
 
 
-def patch_calc(root: ET.Element) -> None:
+def patch_calc(root: ET.Element, labels: dict[str, str] | None = None) -> None:
+    lbl = labels if labels is not None else load_labels("en")
     pmhb_home = _find_by_id(root, "pmhbHome")
 
     # 1. Home -> Editing group (AutoSum, Sort A-Z/Z-A/Sort, Filter, Find, Clear Formatting)
     editing_group = make_group_grid(
         grid_id="mo_gdCalcHomeEditing",
         label_id="mo_lbCalcHomeEditing",
-        label_text="Editing",
+        label_text=lbl["calc_editing"],
         children=[
             make_toolbox(
                 "mo_bxCalcHomeAutoSum",
@@ -322,7 +331,7 @@ def patch_calc(root: ET.Element) -> None:
     sheet_tools_group = make_group_grid(
         grid_id="mo_gdCalcHomeSheetTools",
         label_id="mo_lbCalcHomeSheetTools",
-        label_text="Sheet Tools",
+        label_text=lbl["calc_sheet_tools"],
         children=[
             make_toolbox(
                 "mo_bxCalcHomeFreeze",
@@ -367,7 +376,7 @@ def patch_calc(root: ET.Element) -> None:
     sheet_opts_group = make_group_grid(
         grid_id="mo_gdCalcLayoutSheetOpts",
         label_id="mo_lbCalcLayoutSheetOpts",
-        label_text="Sheet Options",
+        label_text=lbl["calc_sheet_options"],
         children=[
             make_separator("mo_sepCalcLayoutSheetOpts", left=0, top=0, height=3),
             make_toolbox(
@@ -399,14 +408,15 @@ def patch_calc(root: ET.Element) -> None:
     pmhb_layout.append(sheet_opts_group)
 
 
-def patch_impress(root: ET.Element) -> None:
+def patch_impress(root: ET.Element, labels: dict[str, str] | None = None) -> None:
+    lbl = labels if labels is not None else load_labels("en")
     pmhb_home = _find_by_id(root, "pmhbHome")
 
     # 1. Home -> Insert & Draw group (Text, Image, Table, Chart, Shapes, Comment, Find)
     insert_group = make_group_grid(
         grid_id="mo_gdImpressHomeInsert",
         label_id="mo_lbImpressHomeInsert",
-        label_text="Insert & Draw",
+        label_text=lbl["impress_insert_draw"],
         children=[
             make_separator("mo_sepImpressHomeInsert", left=0, top=0, height=3),
             make_toolbox(
@@ -454,7 +464,7 @@ def patch_impress(root: ET.Element) -> None:
     present_group = make_group_grid(
         grid_id="mo_gdImpressHomePresent",
         label_id="mo_lbImpressHomePresent",
-        label_text="Present",
+        label_text=lbl["impress_present"],
         children=[
             make_separator("mo_sepImpressHomePresent", left=0, top=0, height=3),
             make_toolbox(
@@ -500,7 +510,7 @@ def patch_impress(root: ET.Element) -> None:
     design_group = make_group_grid(
         grid_id="mo_gdImpressLayoutDesign",
         label_id="mo_lbImpressLayoutDesign",
-        label_text="Slide Design",
+        label_text=lbl["impress_slide_design"],
         children=[
             make_separator("mo_sepImpressLayoutDesign", left=0, top=0, height=3),
             make_toolbox(
@@ -544,7 +554,7 @@ def patch_impress(root: ET.Element) -> None:
     views_group = make_group_grid(
         grid_id="mo_gdImpressLayoutViews",
         label_id="mo_lbImpressLayoutViews",
-        label_text="Slide Views",
+        label_text=lbl["impress_slide_views"],
         children=[
             make_separator("mo_sepImpressLayoutViews", left=0, top=0, height=3),
             make_toolbox(
@@ -577,14 +587,15 @@ def patch_impress(root: ET.Element) -> None:
     pmhb_layout.append(views_group)
 
 
-def patch_draw(root: ET.Element) -> None:
+def patch_draw(root: ET.Element, labels: dict[str, str] | None = None) -> None:
+    lbl = labels if labels is not None else load_labels("en")
     pmhb_home = _find_by_id(root, "pmhbHome")
 
     # 1. Home -> Shapes & Insert group (Text, Shapes, Line, Connector, Image, Table, PDF)
     insert_group = make_group_grid(
         grid_id="mo_gdDrawHomeInsert",
         label_id="mo_lbDrawHomeInsert",
-        label_text="Shapes & Insert",
+        label_text=lbl["draw_shapes_insert"],
         children=[
             make_separator("mo_sepDrawHomeInsert", left=0, top=0, height=3),
             make_toolbox(
@@ -632,7 +643,7 @@ def patch_draw(root: ET.Element) -> None:
     arrange_group = make_group_grid(
         grid_id="mo_gdDrawHomeArrange",
         label_id="mo_lbDrawHomeArrange",
-        label_text="Arrange",
+        label_text=lbl["draw_arrange"],
         children=[
             make_separator("mo_sepDrawHomeArrange", left=0, top=0, height=3),
             make_toolbox(
@@ -679,7 +690,7 @@ def patch_draw(root: ET.Element) -> None:
     canvas_group = make_group_grid(
         grid_id="mo_gdDrawLayoutCanvas",
         label_id="mo_lbDrawLayoutCanvas",
-        label_text="Canvas & Zoom",
+        label_text=lbl["draw_canvas_zoom"],
         children=[
             make_separator("mo_sepDrawLayoutCanvas", left=0, top=0, height=3),
             make_toolbox(
@@ -727,7 +738,8 @@ def _serialize_ui(root: ET.Element) -> bytes:
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<!-- Managed by MaterialOffice -->\n{body}\n'.encode("utf-8")
 
 
-def build_notebookbars(dist_dir: Path) -> list[Path]:
+def build_notebookbars(dist_dir: Path, lang: str = "en", runtime: str = "auto") -> list[Path]:
+    labels = load_labels(lang)
     out_paths: list[Path] = []
     for mod, patcher in (
         ("swriter", patch_writer),
@@ -735,9 +747,9 @@ def build_notebookbars(dist_dir: Path) -> list[Path]:
         ("simpress", patch_impress),
         ("sdraw", patch_draw),
     ):
-        src_path = _find_ui_file(mod)
+        src_path = _find_ui_file(mod, runtime=runtime)
         root = ET.parse(src_path).getroot()
-        patcher(root)
+        patcher(root, labels=labels)
 
         out_dir = dist_dir / "notebookbar" / mod
         out_dir.mkdir(parents=True, exist_ok=True)

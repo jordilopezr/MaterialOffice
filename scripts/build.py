@@ -19,6 +19,8 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from build_icons import build_icons_oxt
 from build_notebookbar import build_notebookbars
+from i18n import SUPPORTED_LANGS, detect_lang
+from lo_paths import detect_runtime
 from palettes import (
     DEFAULT_PALETTE,
     PALETTE_ORDER,
@@ -317,6 +319,10 @@ def build_share(all_palettes: dict[str, dict], selected_palette: str) -> Path:
     lo_paths_dest = share_dir / "lo_paths.py"
     shutil.copyfile(LO_PATHS_SRC_PATH, lo_paths_dest)
     os.chmod(lo_paths_dest, 0o644)
+
+    i18n_dest = share_dir / "i18n.py"
+    shutil.copyfile(SCRIPTS_DIR / "i18n.py", i18n_dest)
+    os.chmod(i18n_dest, 0o644)
     return share_dir
 
 
@@ -327,6 +333,18 @@ def main() -> None:
         choices=PALETTE_ORDER,
         default=DEFAULT_PALETTE,
         help="Default palette for CurrentColorScheme and SVG icon accents (default: blue)",
+    )
+    parser.add_argument(
+        "--lang",
+        choices=("auto",) + SUPPORTED_LANGS,
+        default="auto",
+        help="Language for custom Ribbon group labels (default: auto)",
+    )
+    parser.add_argument(
+        "--runtime",
+        choices=("auto", "native", "flatpak"),
+        default="auto",
+        help="LibreOffice runtime to build against (default: auto)",
     )
     parser.add_argument(
         "--list-palettes",
@@ -346,6 +364,8 @@ def main() -> None:
 
     selected_palette = args.palette
     selected_tokens = all_palettes[selected_palette]
+    effective_lang = detect_lang(args.lang)
+    effective_runtime = detect_runtime(args.runtime)
 
     if DIST_DIR.exists():
         shutil.rmtree(DIST_DIR)
@@ -354,16 +374,16 @@ def main() -> None:
     theme_count = build_gtk_themes(all_palettes)
     override_count = build_gtk_overrides(all_palettes)
     oxt_path = build_oxt(all_palettes, selected_palette)
-    icons_oxt_path, icon_count = build_icons_oxt(selected_tokens, DIST_DIR)
-    notebookbar_paths = build_notebookbars(DIST_DIR)
+    icons_oxt_path, icon_count = build_icons_oxt(selected_tokens, DIST_DIR, runtime=effective_runtime)
+    notebookbar_paths = build_notebookbars(DIST_DIR, lang=effective_lang, runtime=effective_runtime)
     launcher_path = build_launcher()
     share_dir = build_share(all_palettes, selected_palette)
 
     print(f"Built GTK3 themes:      {theme_count} ({len(all_palettes)} palettes x 2 modes)")
     print(f"Built GTK3 overrides:   {override_count} files in {DIST_DIR / 'gtk-overrides'}")
     print(f"Built OXT extension:    {oxt_path} ({len(all_palettes) * 2} color schemes, default={selected_palette})")
-    print(f"Built Icons OXT:        {icons_oxt_path} ({icon_count} MD3 commands x 3 sizes x 2 modes, accent={selected_palette})")
-    print(f"Built Notebookbar UIs:  {len(notebookbar_paths)} modules (swriter, scalc, simpress, sdraw)")
+    print(f"Built Icons OXT:        {icons_oxt_path} ({icon_count} MD3 commands x 3 sizes x 2 modes, accent={selected_palette}, runtime={effective_runtime})")
+    print(f"Built Notebookbar UIs:  {len(notebookbar_paths)} modules (lang={effective_lang}, runtime={effective_runtime})")
     print(f"Built launcher:         {launcher_path}")
     print(f"Built share files:      {share_dir}")
 
