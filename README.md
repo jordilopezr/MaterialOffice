@@ -1,13 +1,15 @@
-# MaterialOffice — Material Design 3 para LibreOffice (Linux / GTK3)
+# MaterialOffice — Material Design 3 for LibreOffice (Linux / GTK3)
 
-![Versión](https://img.shields.io/badge/version-0.5.0-0B57D0?style=flat-square)
-![Licencia](https://img.shields.io/badge/license-MIT-188038?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.5.0-0B57D0?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-188038?style=flat-square)
 ![LibreOffice](https://img.shields.io/badge/LibreOffice-25.2%2B-18A303?style=flat-square)
 ![GTK3](https://img.shields.io/badge/GTK-3.24%2B-4A86CF?style=flat-square)
 
-**MaterialOffice** moderniza LibreOffice en Linux con estética **Material Design 3** (Google Blue `#0B57D0` Light / `#A8C7FA` Dark), iconos SVG redondeados propios y ergonomía de Ribbon inspirada en **Microsoft Office** — **sin forkear LibreOffice en C++**, **sin permisos root** y **sin modificar el tema de otras apps de GNOME**.
+**English** | [Español](README.es.md)
 
-## Capturas
+**MaterialOffice** modernizes LibreOffice on Linux with a **Material Design 3** aesthetic (Google Blue `#0B57D0` Light / `#A8C7FA` Dark), custom rounded SVG icons, and **Microsoft Office**–inspired Ribbon ergonomics — **without forking LibreOffice in C++**, **without root privileges**, and **without affecting any other GNOME application**.
+
+## Screenshots
 
 | Writer (Light — Home) | Calc (Dark — Home) |
 | :---: | :---: |
@@ -17,59 +19,59 @@
 | :---: | :---: |
 | ![Impress Dark Home](docs/screenshots/impress-dark-home.png) | ![Draw Dark Home](docs/screenshots/draw-dark-home.png) |
 
-## Qué incluye (v0.5.0)
+## What's Included (v0.5.0)
 
-1. **Tokens centralizados (`tokens/md3-blue.json`):** única fuente de verdad para modo claro y oscuro.
-2. **Temas GTK3 aislados + override prioridad usuario (`800`):**
-   - `MaterialOffice-MD3-Light` y `MaterialOffice-MD3-Dark` sobre Adwaita (`gtk-contained.css` / `gtk-contained-dark.css`).
-   - El launcher `material-office` inyecta `gtk-3.0/gtk.css` en un `XDG_CONFIG_HOME` aislado para sobrescribir limpiamente el CSS interno (prioridad `600`) de LibreOffice 26.8: pestañas *pill*, Ribbon en tarjeta flotante redondeada, campos suaves, *scrollbars* finas y estados activos tonales.
-3. **Extensión multiplataforma de colores (`MaterialOffice-MD3.oxt`):**
-   - Registra **MaterialOffice MD3 Light** y **MaterialOffice MD3 Dark** en `Herramientas > Opciones > LibreOffice > Apariencia` (con contraste tonal WCAG AAA en encabezados seleccionados de Calc).
-   - Activa `NotebookbarColorTransparency = 255` y la interfaz **En pestañas (`notebookbar.ui`)** para Writer, Calc, Impress y Draw usando `oor:op="fuse"`.
-4. **Pack de iconos MD3 Rounded (`MaterialOffice-MD3-Icons.oxt`):**
-   - **127 comandos × 3 tamaños (`16`, `24`, `32`) × 2 modos** (`materialoffice_md3_svg` y `materialoffice_md3_dark_svg`), superpuestos **localmente** sobre `colibre_svg` / `colibre_dark_svg` del sistema (>4.500 iconos cubiertos).
-5. **Notebookbar con ergonomía Microsoft Office (Writer, Calc, Impress y Draw):**
-   - Parchea en build las `notebookbar.ui` del sistema y las carga en espacio de usuario mediante un *shadow* ligero de symlinks (`~/.local/share/material-office/lo-share/` + `-env:BRAND_SHARE_SUBDIR=<relpath>`).
-   - **Writer:** *Bordes* junto a *Sombreado*, *Editing* (*Buscar*, *Seleccionar todo*, *Ortografía*, *Comentario*) y *Header & Footer* en *Layout*.
-   - **Calc:** *Editing* (*AutoSum*, *Ordenar*, *AutoFiltro*, *Buscar*, *Limpiar*), *Sheet Tools* (*Inmovilizar paneles*, *Tabla dinámica*, *Gráfico*, *Comentario*) y *Sheet Options* en *Layout*.
-   - **Impress:** *Insert & Draw* compacto (cuadrícula 2×3) + *Present* visibles sin `>>`; *Slide Design* y *Slide Views* en *Layout*.
-   - **Draw:** *Shapes & Insert* + *Arrange* en *Home*; *Canvas & Zoom* en *Layout*.
-6. **Launcher aislado con auto-sync (`material-office`):**
-   - Detecta automáticamente el modo claro/oscuro de GNOME (`gsettings`) o acepta `--light` / `--dark` / `--auto` en cualquier orden antes de `--`.
-   - Sincroniza atómicamente `CurrentColorScheme`, `LibreOfficeTheme`, `ApplicationAppearance` y `SymbolStyle` en `registrymodifications.xcu` cuando LibreOffice no está abierto (crea respaldo único `.materialoffice.bak`).
-7. **Instalador y desinstalador 100% reversibles (`install.sh` / `uninstall.sh`)** con limpieza automática de instalaciones previas legacy (*LibreTheme*).
+1. **Centralized design tokens (`tokens/md3-blue.json`):** single source of truth for both Light and Dark modes.
+2. **Isolated GTK3 themes + user-priority (`800`) CSS override:**
+   - `MaterialOffice-MD3-Light` and `MaterialOffice-MD3-Dark` built on top of Adwaita (`gtk-contained.css` / `gtk-contained-dark.css`).
+   - The `material-office` launcher loads `gtk-3.0/gtk.css` inside an isolated `XDG_CONFIG_HOME` to cleanly override LibreOffice 26.8's internal priority-`600` CSS: pill tabs, floating rounded Ribbon card, soft input fields, slim scrollbars, and tonal active states.
+3. **Cross-platform color scheme extension (`MaterialOffice-MD3.oxt`):**
+   - Registers **MaterialOffice MD3 Light** and **MaterialOffice MD3 Dark** under `Tools > Options > LibreOffice > Appearance` (with WCAG AAA tonal contrast on selected Calc headers).
+   - Enables `NotebookbarColorTransparency = 255` and the **Tabbed (`notebookbar.ui`)** UI for Writer, Calc, Impress, and Draw using `oor:op="fuse"`.
+4. **MD3 Rounded SVG icon pack (`MaterialOffice-MD3-Icons.oxt`):**
+   - **127 core commands × 3 sizes (`16`, `24`, `32`) × 2 modes** (`materialoffice_md3_svg` and `materialoffice_md3_dark_svg`), overlaid **locally** onto the system's `colibre_svg` / `colibre_dark_svg` archives (4,500+ icons covered).
+5. **Microsoft Office–inspired Notebookbar ergonomics (Writer, Calc, Impress, and Draw):**
+   - Cleanly patches your installed `notebookbar.ui` files at build time and loads them in userspace via a lightweight symlink shadow (`~/.local/share/material-office/lo-share/` passed as `-env:BRAND_SHARE_SUBDIR=<relpath>`).
+   - **Writer:** *Borders* next to *Shading*, *Editing* (*Find*, *Select All*, *Spelling*, *Comment*), and *Header & Footer* on *Layout*.
+   - **Calc:** *Editing* (*AutoSum*, *Sort*, *AutoFilter*, *Find*, *Clear Formatting*), *Sheet Tools* (*Freeze Panes*, *Pivot Table*, *Chart*, *Comment*), and *Sheet Options* on *Layout*.
+   - **Impress:** compact *Insert & Draw* (2×3 icon grid) + *Present* visible without `>>` overflow; *Slide Design* and *Slide Views* on *Layout*.
+   - **Draw:** *Shapes & Insert* + *Arrange* on *Home*; *Canvas & Zoom* on *Layout*.
+6. **Isolated launcher with auto-sync (`material-office`):**
+   - Automatically follows GNOME's Light/Dark preference (`gsettings`) or accepts `--light` / `--dark` / `--auto` in any position before `--`.
+   - Atomically syncs `CurrentColorScheme`, `LibreOfficeTheme`, `ApplicationAppearance`, and `SymbolStyle` in `registrymodifications.xcu` when LibreOffice is not running (creating a one-time `.materialoffice.bak` backup).
+7. **100% reversible installer and uninstaller (`install.sh` / `uninstall.sh`)** with automatic cleanup of legacy *LibreTheme* installations.
 
-## Requisitos y compatibilidad
+## Requirements & Compatibility
 
-- **LibreOffice `25.2+`** (probado en `26.8.3.1` con `libvclplug_gtk3lo.so`)
-- **GTK `3.24+`** y **Python `3.10+`** (solo librería estándar para compilar)
-- Detección automática multi-distro: Debian/Ubuntu/Arch (`/usr/lib/libreoffice`), Fedora/RHEL/openSUSE (`/usr/lib64/libreoffice`), `/usr/local/lib/libreoffice` y `/opt/libreoffice*`.
+- **LibreOffice `25.2+`** (tested on `26.8.3.1` with `libvclplug_gtk3lo.so`)
+- **GTK `3.24+`** and **Python `3.10+`** (standard library only for builds)
+- Automatic multi-distro detection: Debian/Ubuntu/Arch (`/usr/lib/libreoffice`), Fedora/RHEL/openSUSE (`/usr/lib64/libreoffice`), `/usr/local/lib/libreoffice`, and `/opt/libreoffice*`.
 
-> **Nota sobre distribución y licencias:** Los archivos propios de MaterialOffice (scripts, tokens, CSS, documentación y SVGs propios) se publican bajo licencia **MIT**. El instalador construye `MaterialOffice-MD3-Icons.oxt` y los parches de `notebookbar.ui` **en tu máquina** a partir de tu LibreOffice instalado: así se garantiza compatibilidad exacta con tu versión y **no se redistribuyen** archivos ni iconos upstream de Colibre.
+> **Note on distribution and licensing:** MaterialOffice's own source files (scripts, tokens, CSS, documentation, and custom SVGs) are licensed under the **MIT** License. The installer builds `MaterialOffice-MD3-Icons.oxt` and the patched `notebookbar.ui` files **locally on your machine** from your installed LibreOffice, guaranteeing exact version compatibility and ensuring **upstream Colibre assets are never redistributed**.
 
-## Instalación
+## Installation
 
-Cierra LibreOffice antes de instalar.
+Close LibreOffice before installing.
 
-### Opción 1 — Instalador rápido en 1 línea (Linux)
+### Option 1 — One-line quick installer (Linux)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jordilopezr/MaterialOffice/main/scripts/quick-install.sh | bash
 ```
 
-### Opción 2 — Release `.tar.gz` desde GitHub Releases
+### Option 2 — Release `.tar.gz` from GitHub Releases
 
-Descarga `MaterialOffice-v0.5.0.tar.gz` y `SHA256SUMS.txt` desde la pestaña **Releases**:
+Download `MaterialOffice-v0.5.0.tar.gz` and `SHA256SUMS.txt` from the **Releases** page:
 
 ```bash
 sha256sum -c --ignore-missing SHA256SUMS.txt
 tar -xzf MaterialOffice-v0.5.0.tar.gz
 cd MaterialOffice-v0.5.0
-./install.sh --dry-run   # simulación previa opcional
+./install.sh --dry-run   # optional dry run
 ./install.sh
 ```
 
-### Opción 3 — Clonar el repositorio
+### Option 3 — Clone the repository
 
 ```bash
 git clone https://github.com/jordilopezr/MaterialOffice.git
@@ -77,64 +79,64 @@ cd MaterialOffice
 ./install.sh
 ```
 
-### Opción 4 — Solo paleta de colores (multiplataforma: Linux / Windows / macOS)
+### Option 4 — Color palette only (cross-platform: Linux / Windows / macOS)
 
-Descarga `MaterialOffice-MD3-v0.5.0.oxt` desde **Releases** y ábrelo en LibreOffice (o instálalo con `unopkg add MaterialOffice-MD3-v0.5.0.oxt`). Incluye los esquemas claro y oscuro y la interfaz en pestañas sin necesitar GTK3.
+Download `MaterialOffice-MD3-v0.5.0.oxt` from **Releases** and open it in LibreOffice (or run `unopkg add MaterialOffice-MD3-v0.5.0.oxt`). Includes both Light and Dark color schemes and the Tabbed interface without requiring GTK3.
 
-## Opciones del instalador
+## Installer Options
 
-- `--mode auto|light|dark` — modo inicial (por defecto: `auto`).
-- `--dry-run` — compila y muestra las acciones sin tocar tu perfil.
-- `--no-icons` — mantiene los iconos del sistema (no instala `MaterialOffice-MD3-Icons.oxt`).
-- `--no-ribbon` — omite los parches de `notebookbar.ui`.
-- `--no-desktop` — no crea overrides `.desktop` en `~/.local/share/applications`.
-- `--no-oxt` — no registra extensiones con `unopkg`.
+- `--mode auto|light|dark` — initial mode (default: `auto`).
+- `--dry-run` — build and print actions without modifying your user profile.
+- `--no-icons` — keep system icons (skip installing `MaterialOffice-MD3-Icons.oxt`).
+- `--no-ribbon` — skip patched `notebookbar.ui` overrides.
+- `--no-desktop` — skip creating `.desktop` overrides in `~/.local/share/applications`.
+- `--no-oxt` — skip registering `.oxt` extensions with `unopkg`.
 
-## Uso
+## Usage
 
 ```bash
 material-office --light --writer
 material-office --calc --dark
-material-office --impress --auto     # sigue el modo claro/oscuro de GNOME
+material-office --impress --auto     # follows GNOME Light/Dark mode
 ```
 
-- Flags adicionales: `--no-sync`, `--no-ribbon`, `--print-env`, `--help-material-office`.
-- **Atajo opcional en terminal:** añade `alias libreoffice="$HOME/.local/bin/material-office"` a tu `~/.bashrc`.
-- **Si tu perfil ya tenía la barra clásica:** actívala una vez en **Ver > Interfaz de usuario > En pestañas**.
+- Additional flags: `--no-sync`, `--no-ribbon`, `--print-env`, `--help-material-office`.
+- **Optional shell shortcut:** add `alias libreoffice="$HOME/.local/bin/material-office"` to your `~/.bashrc`.
+- **If your profile still shows the classic toolbar:** switch once via **View > User Interface > Tabbed**.
 
-## Desinstalación
+## Uninstallation
 
 ```bash
 ./uninstall.sh
 ```
 
-Elimina extensiones `.oxt`, temas GTK3, launcher, configuración, shadow de Notebookbar y restaura tus `.desktop` originales (conserva el respaldo único `registrymodifications.xcu.materialoffice.bak`).
+Removes `.oxt` extensions, GTK3 themes, launcher, configuration, and Notebookbar shadow, and restores your original `.desktop` entries (while keeping the one-time `registrymodifications.xcu.materialoffice.bak` backup).
 
-## Desarrollo y empaquetado de releases (para maintainers)
+## Development & Release Packaging (Maintainers)
 
 ```bash
-# Compilar y ejecutar la suite completa de verificación
+# Build and run the full verification suite
 python3 scripts/build.py
 python3 scripts/verify.py
 
-# Generar dist/release/ (tarball + .oxt standalone + SHA256SUMS.txt)
+# Build dist/release/ (tarball + standalone .oxt + SHA256SUMS.txt)
 python3 scripts/package_release.py
 ```
 
-### Publicar una nueva versión en GitHub
+### Publishing a new release on GitHub
 
-1. Actualiza `version` en [`tokens/md3-blue.json`](tokens/md3-blue.json), [`src/oxt/description.xml`](src/oxt/description.xml), [`src/oxt-icons/description.xml`](src/oxt-icons/description.xml) y `CHANGELOG.md`.
-2. Crea y sube el tag (GitHub Actions compila, verifica y publica el Release automáticamente):
+1. Bump `version` in [`tokens/md3-blue.json`](tokens/md3-blue.json), [`src/oxt/description.xml`](src/oxt/description.xml), [`src/oxt-icons/description.xml`](src/oxt-icons/description.xml), and `CHANGELOG.md`.
+2. Create and push the tag (GitHub Actions builds, verifies, and publishes the Release automatically):
    ```bash
    git tag -a v0.5.0 -m "MaterialOffice v0.5.0"
    git push origin main --tags
    ```
 
-## Hoja de ruta
+## Roadmap
 
-- [x] **Fase 1 — Base visual MD3 Claro + Oscuro + Auto-sync** (`GTK3` + `ColorSchemes.xcu` + `Common.xcu` + `material-office`).
-- [x] **Fase 2 — Iconos Material Design 3 Rounded (`.oxt`):** pack SVG en claro y oscuro superpuesto localmente sobre `colibre_svg` / `colibre_dark_svg`.
-- [x] **Fase 3 — Ergonomía tipo Microsoft Office (`.ui`):** grupos y comandos clave en *Home* y *Layout* de Writer, Calc, Impress y Draw.
-- [x] **Distribución pública v0.5.0:** rebranding a MaterialOffice, detección multi-distro, `package_release.py`, `quick-install.sh`, CI y Release automático en GitHub Actions.
-- [ ] Publicación de `MaterialOffice-MD3.oxt` en `extensions.libreoffice.org`.
-- [ ] Paquete comunitario AUR (`PKGBUILD`) para Arch/Manjaro.
+- [x] **Phase 1 — MD3 Light + Dark base + Auto-sync** (`GTK3` + `ColorSchemes.xcu` + `Common.xcu` + `material-office`).
+- [x] **Phase 2 — Material Design 3 Rounded Icons (`.oxt`):** Light & Dark SVG pack overlaid locally on `colibre_svg` / `colibre_dark_svg`.
+- [x] **Phase 3 — Microsoft Office–style ergonomics (`.ui`):** key groups and commands in *Home* and *Layout* across Writer, Calc, Impress, and Draw.
+- [x] **Public release v0.5.0:** MaterialOffice rebrand, multi-distro detection, `package_release.py`, `quick-install.sh`, CI, and automated GitHub Releases.
+- [ ] Publish `MaterialOffice-MD3.oxt` on `extensions.libreoffice.org`.
+- [ ] Community AUR package (`PKGBUILD`) for Arch/Manjaro.

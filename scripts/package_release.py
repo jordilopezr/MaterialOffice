@@ -26,6 +26,7 @@ DIST_DIR = REPO_ROOT / "dist"
 
 INCLUDE_ITEMS = (
     "README.md",
+    "README.es.md",
     "LICENSE",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
