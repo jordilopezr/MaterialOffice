@@ -112,7 +112,10 @@ download_file() {
 resolve_latest_tag() {
   local api_url="https://api.github.com/repos/${REPO}/releases/latest"
   local json_tmp="$1"
-  download_file "$api_url" "$json_tmp"
+  if ! download_file "$api_url" "$json_tmp"; then
+    echo "Error: no se pudo consultar el último release de ${REPO} (verifica que el repositorio sea público y tenga al menos un Release publicado)." >&2
+    return 1
+  fi
   python3 - "$json_tmp" <<'PY'
 import json
 import sys
@@ -153,7 +156,7 @@ if [[ -n "$LOCAL_TARBALL" ]]; then
 else
   if [[ "$VERSION" == "latest" ]]; then
     echo "==> Consultando el último release de ${REPO}..."
-    VERSION="$(resolve_latest_tag "$TMP_DIR/release.json")"
+    VERSION="$(resolve_latest_tag "$TMP_DIR/release.json")" || exit 1
   fi
 
   TARBALL_NAME="MaterialOffice-${VERSION}.tar.gz"

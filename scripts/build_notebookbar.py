@@ -135,11 +135,28 @@ def make_group_grid(
     return child
 
 
-def _find_by_id(root: ET.Element, target_id: str) -> ET.Element:
+def _find_by_id_optional(root: ET.Element, target_id: str) -> ET.Element | None:
     for el in root.iter("object"):
         if el.attrib.get("id") == target_id:
             return el
+    return None
+
+
+def _find_by_id(root: ET.Element, target_id: str) -> ET.Element:
+    found = _find_by_id_optional(root, target_id)
+    if found is not None:
+        return found
     raise KeyError(f"Expected object id={target_id!r} not found in notebookbar.ui")
+
+
+def _find_toolbox_with_action(container: ET.Element, actions: set[str]) -> ET.Element | None:
+    for el in container.iter("object"):
+        if el.attrib.get("class") != "sfxlo-NotebookbarToolBox":
+            continue
+        for prop in el.iter("property"):
+            if prop.attrib.get("name") == "action-name" and prop.text in actions:
+                return el
+    return None
 
 
 def _next_position(container: ET.Element) -> int:
@@ -147,14 +164,25 @@ def _next_position(container: ET.Element) -> int:
 
 
 def patch_writer(root: ET.Element) -> None:
+    pmhb_home = _find_by_id(root, "pmhbHome")
+
     # 1. Home -> Paragraph: surface Borders right next to Shading
-    color_and_code = _find_by_id(root, "bxHomeColorAndCode")
-    color_and_code.append(
-        make_tool_button("mo_btnWriterHomeBorders", ".uno:BorderDialog", "Borders")
+    color_and_code = _find_by_id_optional(root, "bxHomeColorAndCode") or _find_toolbox_with_action(
+        pmhb_home, {".uno:BackgroundColor", ".uno:ControlCodes"}
     )
+    edit_bot_buttons = [
+        make_tool_button("mo_btnWriterHomeComment", ".uno:InsertAnnotation", "Comment"),
+    ]
+    if color_and_code is not None:
+        color_and_code.append(
+            make_tool_button("mo_btnWriterHomeBorders", ".uno:BorderDialog", "Borders")
+        )
+    else:
+        edit_bot_buttons.append(
+            make_tool_button("mo_btnWriterHomeBorders", ".uno:BorderDialog", "Borders")
+        )
 
     # 2. Home -> Editing group (Find, Select All, Spelling, Comment)
-    pmhb_home = _find_by_id(root, "pmhbHome")
     editing_group = make_group_grid(
         grid_id="mo_gdWriterHomeEditing",
         label_id="mo_lbWriterHomeEditing",
@@ -184,9 +212,7 @@ def patch_writer(root: ET.Element) -> None:
             ),
             make_toolbox(
                 "mo_bxWriterHomeEditBot",
-                [
-                    make_tool_button("mo_btnWriterHomeComment", ".uno:InsertAnnotation", "Comment"),
-                ],
+                edit_bot_buttons,
                 toolbar_style="both-horiz",
                 icon_size="1",
                 left=2,

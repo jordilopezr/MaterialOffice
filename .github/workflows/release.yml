@@ -18,6 +18,9 @@ jobs:
       - name: Install LibreOffice and GTK3 dependencies
         run: |
           sudo apt-get update
+          sudo apt-get install -y --no-install-recommends software-properties-common
+          sudo add-apt-repository -y ppa:libreoffice/ppa
+          sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libreoffice-writer \
             libreoffice-calc \
@@ -26,6 +29,7 @@ jobs:
             libreoffice-style-colibre \
             python3-gi \
             gir1.2-gtk-3.0
+          libreoffice --version
 
       - name: Build and verify
         run: python3 scripts/verify.py
