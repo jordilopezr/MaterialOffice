@@ -14,6 +14,6 @@
     <l:LibreOffice-minimal-version value="25.2" d:name="LibreOffice 25.2"/>
   </dependencies>
   <publisher>
-    <name xlink:href="https://github.com/MaterialOffice/MaterialOffice" lang="en">MaterialOffice</name>
+    <name xlink:href="https://github.com/jordilopezr/MaterialOffice" lang="en">MaterialOffice</name>
   </publisher>
 </description>

@@ -5,7 +5,7 @@ set -euo pipefail
 # Downloads the latest (or specified) release tarball from GitHub Releases,
 # verifies its SHA-256 digest, extracts it cleanly, and runs ./install.sh.
 
-REPO="${MATERIALOFFICE_REPO:-OWNER/MaterialOffice}"
+REPO="${MATERIALOFFICE_REPO:-jordilopezr/MaterialOffice}"
 VERSION="latest"
 LOCAL_TARBALL=""
 LOCAL_CHECKSUMS=""
@@ -151,15 +151,6 @@ if [[ -n "$LOCAL_TARBALL" ]]; then
     CHECKSUMS_PATH=""
   fi
 else
-  if [[ "$REPO" == "OWNER/MaterialOffice" ]]; then
-    cat >&2 <<'EOF'
-Error: el repositorio por defecto sigue configurado como 'OWNER/MaterialOffice'.
-Pasa tu repositorio real de GitHub con --repo <usuario>/MaterialOffice
-o exporta MATERIALOFFICE_REPO=<usuario>/MaterialOffice.
-EOF
-    exit 1
-  fi
-
   if [[ "$VERSION" == "latest" ]]; then
     echo "==> Consultando el último release de ${REPO}..."
     VERSION="$(resolve_latest_tag "$TMP_DIR/release.json")"

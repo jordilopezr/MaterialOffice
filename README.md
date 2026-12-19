@@ -53,10 +53,8 @@ Cierra LibreOffice antes de instalar.
 
 ### Opción 1 — Instalador rápido en 1 línea (Linux)
 
-> Sustituye `<TU_USUARIO>` por el usuario u organización donde publiques este repositorio en GitHub.
-
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<TU_USUARIO>/MaterialOffice/main/scripts/quick-install.sh | bash -s -- --repo <TU_USUARIO>/MaterialOffice
+curl -fsSL https://raw.githubusercontent.com/jordilopezr/MaterialOffice/main/scripts/quick-install.sh | bash
 ```
 
 ### Opción 2 — Release `.tar.gz` desde GitHub Releases
@@ -74,7 +72,7 @@ cd MaterialOffice-v0.5.0
 ### Opción 3 — Clonar el repositorio
 
 ```bash
-git clone https://github.com/<TU_USUARIO>/MaterialOffice.git
+git clone https://github.com/jordilopezr/MaterialOffice.git
 cd MaterialOffice
 ./install.sh
 ```
@@ -126,8 +124,7 @@ python3 scripts/package_release.py
 ### Publicar una nueva versión en GitHub
 
 1. Actualiza `version` en [`tokens/md3-blue.json`](tokens/md3-blue.json), [`src/oxt/description.xml`](src/oxt/description.xml), [`src/oxt-icons/description.xml`](src/oxt-icons/description.xml) y `CHANGELOG.md`.
-2. (Opcional) Actualiza la URL de `<publisher>` en ambos `description.xml` con tu repositorio real de GitHub.
-3. Crea y sube el tag (GitHub Actions compila, verifica y publica el Release automáticamente):
+2. Crea y sube el tag (GitHub Actions compila, verifica y publica el Release automáticamente):
    ```bash
    git tag -a v0.5.0 -m "MaterialOffice v0.5.0"
    git push origin main --tags
