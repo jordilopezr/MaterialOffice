@@ -9,7 +9,7 @@
   },
   "light": {
     "scheme_name": "MaterialOffice MD3 Violet Light",
-    "icon_style": "materialoffice_md3_svg",
+    "icon_style": "materialoffice_md3_violet_svg",
     "icon_palette": {
       "fg": "#1D1B20",
       "fg_muted": "#49454F",
@@ -64,7 +64,7 @@
   },
   "dark": {
     "scheme_name": "MaterialOffice MD3 Violet Dark",
-    "icon_style": "materialoffice_md3_dark_svg",
+    "icon_style": "materialoffice_md3_violet_dark_svg",
     "icon_palette": {
       "fg": "#E6E0E9",
       "fg_muted": "#CAC4D0",

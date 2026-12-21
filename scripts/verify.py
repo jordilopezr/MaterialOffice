@@ -237,15 +237,22 @@ def verify_tokens_and_oxt() -> None:
 
 
 def verify_icons_oxt() -> None:
-    tokens = json.loads((REPO_ROOT / "tokens" / "md3-blue.json").read_text(encoding="utf-8"))
+    all_palettes = load_all_palettes()
     ns = {"oor": OOR_NS}
-    expected_light = f"iconsets/images_{tokens['light']['icon_style']}.zip"
-    expected_dark = f"iconsets/images_{tokens['dark']['icon_style']}.zip"
-    required = {"description.xml", "META-INF/manifest.xml", "Paths.xcu", expected_light, expected_dark}
+    expected_zips = [
+        (pname, mode, pdata[mode], f"iconsets/images_{pdata[mode]['icon_style']}.zip")
+        for pname, pdata in all_palettes.items()
+        for mode in ("light", "dark")
+    ]
+    required = {"description.xml", "META-INF/manifest.xml", "Paths.xcu"} | {z[3] for z in expected_zips}
 
     with zipfile.ZipFile(ICONS_OXT_PATH, "r") as oxt:
         names = set(oxt.namelist())
-        check("Icons OXT contains required entries", required.issubset(names), f"missing={required - names}")
+        check(
+            "Icons OXT contains all 10 iconsets (5 palettes x Light/Dark)",
+            required.issubset(names),
+            f"missing={required - names}",
+        )
 
         paths_root = ET.fromstring(oxt.read("Paths.xcu"))
         check(
@@ -263,9 +270,10 @@ def verify_icons_oxt() -> None:
             iconset_node is not None and iconset_node.attrib.get(f"{{{OOR_NS}}}op") == "fuse",
         )
 
-        for key, zip_entry in (("light", expected_light), ("dark", expected_dark)):
-            catalog = render_catalog(tokens[key]["icon_palette"])
-            check(f"MD3 {key} icon catalog has >= 125 commands", len(catalog) >= 125, f"count={len(catalog)}")
+        for pname, mode, variant, zip_entry in expected_zips:
+            catalog = render_catalog(variant["icon_palette"])
+            accent_hex = variant["icon_palette"]["accent"].encode("utf-8")
+            check(f"MD3 {pname}/{mode} icon catalog has >= 125 commands", len(catalog) >= 125, f"count={len(catalog)}")
 
             inner_bytes = oxt.read(zip_entry)
             with zipfile.ZipFile(io.BytesIO(inner_bytes), "r") as izf:
@@ -276,20 +284,23 @@ def verify_icons_oxt() -> None:
                     f"entries={len(iz_names)}",
                 )
                 generated_paths: set[str] = set()
+                accent_found = False
                 for cmd in catalog:
                     for rel, exp_vb in (
                         (f"cmd/sc_{cmd}.svg", "0 0 16 16"),
                         (f"cmd/lc_{cmd}.svg", "0 0 24 24"),
                         (f"cmd/32/{cmd}.svg", "0 0 32 32"),
                     ):
-                        check(f"{zip_entry} has {rel}", rel in iz_names) if len(generated_paths) < 3 else None
                         assert rel in iz_names, f"Missing {rel} in {zip_entry}"
-                        svg_root = ET.fromstring(izf.read(rel))
+                        raw_svg = izf.read(rel)
+                        if not accent_found and accent_hex in raw_svg:
+                            accent_found = True
+                        svg_root = ET.fromstring(raw_svg)
                         assert svg_root.attrib.get("viewBox") == exp_vb, f"Bad viewBox on {rel}: {svg_root.attrib}"
                         generated_paths.add(rel)
                 check(
-                    f"All {len(generated_paths)} MD3 SVGs in {zip_entry} parse cleanly with exact viewBox",
-                    len(generated_paths) == len(catalog) * 3,
+                    f"All {len(generated_paths)} MD3 SVGs in {zip_entry} parse cleanly with accent {variant['icon_palette']['accent']}",
+                    len(generated_paths) == len(catalog) * 3 and accent_found,
                 )
 
                 links_text = izf.read("links.txt").decode("utf-8", errors="ignore")
@@ -837,10 +848,10 @@ def verify_profile_sync() -> None:
             str(home_props_after),
         )
 
-        # 5. Verify runtime palette switching writes exact Violet Dark & Teal Light schemes
-        for pal, mode, exp_scheme in (
-            ("violet", "dark", "MaterialOffice MD3 Violet Dark"),
-            ("teal", "light", "MaterialOffice MD3 Teal Light"),
+        # 5. Verify runtime palette switching writes exact scheme + palette-matched SymbolStyle
+        for pal, mode, exp_scheme, exp_icon in (
+            ("violet", "dark", "MaterialOffice MD3 Violet Dark", "materialoffice_md3_violet_dark_svg"),
+            ("teal", "light", "MaterialOffice MD3 Teal Light", "materialoffice_md3_teal_svg"),
         ):
             r_pal = subprocess.run(
                 [str(DIST_DIR / "bin" / "material-office"), "--palette", pal, f"--{mode}", "--print-env"],
@@ -849,10 +860,82 @@ def verify_profile_sync() -> None:
             check(f"material-office --palette {pal} --{mode} sync exits 0", r_pal.returncode == 0, r_pal.stderr.strip())
             pal_props = _read_reg_props(home_reg)
             check(
-                f"material-office --palette {pal} --{mode} wrote {exp_scheme}",
-                pal_props.get(("/org.openoffice.Office.UI/ColorScheme", "CurrentColorScheme")) == exp_scheme,
+                f"material-office --palette {pal} --{mode} wrote {exp_scheme} & {exp_icon}",
+                pal_props.get(("/org.openoffice.Office.UI/ColorScheme", "CurrentColorScheme")) == exp_scheme
+                and pal_props.get(("/org.openoffice.Office.Common/Misc", "SymbolStyle")) == exp_icon,
                 str(pal_props),
             )
+
+        # 5b. Verify 2-way Appearance sync (changing scheme inside LibreOffice updates launcher palette/mode)
+        cfg_mo = home_dir / ".config" / "material-office"
+        cfg_mo.mkdir(parents=True, exist_ok=True)
+        (cfg_mo / "palette").write_text("teal\n", encoding="utf-8")
+        (cfg_mo / "mode").write_text("dark\n", encoding="utf-8")
+        subprocess.run(
+            [str(DIST_DIR / "bin" / "material-office"), "--palette", "teal", "--dark", "--print-env"],
+            capture_output=True, text=True, env=l_env,
+        )
+        # Simulate user switching Appearance inside LibreOffice to Violet Dark
+        reg_text = home_reg.read_text(encoding="utf-8").replace(
+            "MaterialOffice MD3 Teal Dark", "MaterialOffice MD3 Violet Dark"
+        )
+        home_reg.write_text(reg_text, encoding="utf-8")
+        r_2way = subprocess.run(
+            [str(DIST_DIR / "bin" / "material-office"), "--print-env"],
+            capture_output=True, text=True, env=l_env,
+        )
+        parsed_2w = dict(line.split("=", 1) for line in r_2way.stdout.strip().splitlines() if "=" in line)
+        props_2w = _read_reg_props(home_reg)
+        check(
+            "2-way sync adopts Violet Dark chosen inside LibreOffice",
+            r_2way.returncode == 0
+            and parsed_2w.get("PALETTE") == "violet"
+            and parsed_2w.get("GTK_THEME") == "MaterialOffice-MD3-Violet-Dark"
+            and props_2w.get(("/org.openoffice.Office.UI/ColorScheme", "CurrentColorScheme")) == "MaterialOffice MD3 Violet Dark"
+            and props_2w.get(("/org.openoffice.Office.Common/Misc", "SymbolStyle")) == "materialoffice_md3_violet_dark_svg"
+            and (cfg_mo / "palette").read_text(encoding="utf-8").strip() == "violet",
+            f"env={parsed_2w} props={props_2w}",
+        )
+        # Simulate user switching inside LibreOffice to Green Light
+        home_reg.write_text(
+            home_reg.read_text(encoding="utf-8").replace(
+                "MaterialOffice MD3 Violet Dark", "MaterialOffice MD3 Green Light"
+            ),
+            encoding="utf-8",
+        )
+        r_2way_gl = subprocess.run(
+            [str(DIST_DIR / "bin" / "material-office"), "--print-env"],
+            capture_output=True, text=True, env=l_env,
+        )
+        parsed_gl = dict(line.split("=", 1) for line in r_2way_gl.stdout.strip().splitlines() if "=" in line)
+        props_gl = _read_reg_props(home_reg)
+        check(
+            "2-way sync adopts Green Light chosen inside LibreOffice",
+            r_2way_gl.returncode == 0
+            and parsed_gl.get("PALETTE") == "green"
+            and parsed_gl.get("GTK_THEME") == "MaterialOffice-MD3-Green-Light"
+            and props_gl.get(("/org.openoffice.Office.Common/Appearance", "ApplicationAppearance")) == "1"
+            and props_gl.get(("/org.openoffice.Office.Common/Misc", "SymbolStyle")) == "materialoffice_md3_green_svg",
+            f"env={parsed_gl} props={props_gl}",
+        )
+        # Explicit CLI flags still override 2-way detected scheme
+        r_override = subprocess.run(
+            [str(DIST_DIR / "bin" / "material-office"), "--palette", "blue", "--dark", "--print-env"],
+            capture_output=True, text=True, env=l_env,
+        )
+        parsed_ov = dict(line.split("=", 1) for line in r_override.stdout.strip().splitlines() if "=" in line)
+        check(
+            "explicit --palette blue --dark overrides 2-way detected scheme",
+            r_override.returncode == 0
+            and parsed_ov.get("PALETTE") == "blue"
+            and parsed_ov.get("GTK_THEME") == "MaterialOffice-MD3-Dark",
+            str(parsed_ov),
+        )
+        # Restore Teal Light for the following --check-needed checks
+        subprocess.run(
+            [str(DIST_DIR / "bin" / "material-office"), "--palette", "teal", "--light", "--print-env"],
+            capture_output=True, text=True, env=l_env,
+        )
 
         # 6. Verify --check-needed and active-instance warning on palette/mode mismatch
         chk_same = subprocess.run(
@@ -929,30 +1012,6 @@ def verify_shell_scripts() -> None:
     ):
         res = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
         check(label, res.returncode == 0, res.stderr.strip() or res.stdout.strip())
-
-    # Verify build.py --palette teal injects Teal accents into Icons OXT SVGs, then restore default blue
-    teal_build = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts" / "build.py"), "--palette", "teal"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-    )
-    check("build.py --palette teal exits 0", teal_build.returncode == 0, teal_build.stderr.strip())
-    with zipfile.ZipFile(ICONS_OXT_PATH, "r") as zf:
-        with zipfile.ZipFile(io.BytesIO(zf.read("iconsets/images_materialoffice_md3_svg.zip")), "r") as lzf:
-            light_svg_hit = any(b"#006A6A" in lzf.read(n) for n in lzf.namelist() if n.startswith("cmd/lc_"))
-        with zipfile.ZipFile(io.BytesIO(zf.read("iconsets/images_materialoffice_md3_dark_svg.zip")), "r") as dzf:
-            dark_svg_hit = any(b"#6AD8D6" in dzf.read(n) for n in dzf.namelist() if n.startswith("cmd/lc_"))
-    check("build.py --palette teal tints light SVG icons with #006A6A", light_svg_hit)
-    check("build.py --palette teal tints dark SVG icons with #6AD8D6", dark_svg_hit)
-
-    restore_blue = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts" / "build.py"), "--palette", "blue"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-    )
-    check("build.py --palette blue restore exits 0", restore_blue.returncode == 0, restore_blue.stderr.strip())
 
     for rel in ("install.sh", "uninstall.sh"):
         res = subprocess.run(

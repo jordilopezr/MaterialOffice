@@ -249,11 +249,13 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "[dry-run] write '$PALETTE' > $CONFIG_DEST/palette"
   echo "[dry-run] write '$RUNTIME' > $CONFIG_DEST/runtime"
   echo "[dry-run] write '$LANG_OPT' > $CONFIG_DEST/lang"
+  echo "[dry-run] rm -f $CONFIG_DEST/last-synced-scheme"
 else
   printf '%s\n' "$MODE" > "$CONFIG_DEST/mode"
   printf '%s\n' "$PALETTE" > "$CONFIG_DEST/palette"
   printf '%s\n' "$RUNTIME" > "$CONFIG_DEST/runtime"
   printf '%s\n' "$LANG_OPT" > "$CONFIG_DEST/lang"
+  rm -f "$CONFIG_DEST/last-synced-scheme"
 fi
 
 if [[ "$RUNTIME" == "flatpak" ]]; then

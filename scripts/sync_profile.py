@@ -34,41 +34,41 @@ DEFAULT_TOKENS = {
     "teal": {
         "light": {
             "scheme_name": "MaterialOffice MD3 Teal Light",
-            "icon_style": "materialoffice_md3_svg",
+            "icon_style": "materialoffice_md3_teal_svg",
         },
         "dark": {
             "scheme_name": "MaterialOffice MD3 Teal Dark",
-            "icon_style": "materialoffice_md3_dark_svg",
+            "icon_style": "materialoffice_md3_teal_dark_svg",
         },
     },
     "violet": {
         "light": {
             "scheme_name": "MaterialOffice MD3 Violet Light",
-            "icon_style": "materialoffice_md3_svg",
+            "icon_style": "materialoffice_md3_violet_svg",
         },
         "dark": {
             "scheme_name": "MaterialOffice MD3 Violet Dark",
-            "icon_style": "materialoffice_md3_dark_svg",
+            "icon_style": "materialoffice_md3_violet_dark_svg",
         },
     },
     "green": {
         "light": {
             "scheme_name": "MaterialOffice MD3 Green Light",
-            "icon_style": "materialoffice_md3_svg",
+            "icon_style": "materialoffice_md3_green_svg",
         },
         "dark": {
             "scheme_name": "MaterialOffice MD3 Green Dark",
-            "icon_style": "materialoffice_md3_dark_svg",
+            "icon_style": "materialoffice_md3_green_dark_svg",
         },
     },
     "graphite": {
         "light": {
             "scheme_name": "MaterialOffice MD3 Graphite Light",
-            "icon_style": "materialoffice_md3_svg",
+            "icon_style": "materialoffice_md3_graphite_svg",
         },
         "dark": {
             "scheme_name": "MaterialOffice MD3 Graphite Dark",
-            "icon_style": "materialoffice_md3_dark_svg",
+            "icon_style": "materialoffice_md3_graphite_dark_svg",
         },
     },
 }
@@ -181,6 +181,29 @@ def _read_current_props(reg_path: Path) -> dict[tuple[str, str], str]:
     return props
 
 
+def detect_profile_scheme(
+    profile_dir: Path,
+    palettes_path: Path | None = None,
+) -> tuple[str, str, str] | None:
+    """Return (palette, mode, scheme_name) if CurrentColorScheme matches a MaterialOffice scheme."""
+    reg_path = profile_dir / "user" / "registrymodifications.xcu"
+    current = _read_current_props(reg_path)
+    active_scheme = current.get(("/org.openoffice.Office.UI/ColorScheme", "CurrentColorScheme"), "")
+    if not active_scheme:
+        return None
+
+    source: dict = DEFAULT_TOKENS
+    if palettes_path is not None and palettes_path.is_file():
+        source = json.loads(palettes_path.read_text(encoding="utf-8"))
+
+    for pname, pdata in source.items():
+        for mode in ("light", "dark"):
+            variant = pdata.get(mode, {})
+            if variant.get("scheme_name") == active_scheme:
+                return pname, mode, active_scheme
+    return None
+
+
 def is_profile_synced(
     mode: str,
     profile_dir: Path,
@@ -277,7 +300,7 @@ def default_profile_dir() -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sync LibreOffice appearance with MaterialOffice mode.")
-    parser.add_argument("--mode", choices=("light", "dark"), required=True)
+    parser.add_argument("--mode", choices=("light", "dark"), required=False)
     parser.add_argument("--palette", choices=tuple(DEFAULT_TOKENS.keys()), default="blue")
     parser.add_argument("--profile-dir", type=Path, default=default_profile_dir())
     parser.add_argument("--tokens", type=Path, default=None)
@@ -287,7 +310,38 @@ def main() -> None:
         action="store_true",
         help="Exit 0 if profile already matches mode/palette, 2 if update is needed",
     )
+    parser.add_argument(
+        "--detect-scheme",
+        action="store_true",
+        help="Print '<palette> <mode> <scheme_name>' if CurrentColorScheme is a MaterialOffice scheme",
+    )
+    parser.add_argument(
+        "--print-scheme",
+        action="store_true",
+        help="Print the resolved scheme_name for --mode and --palette and exit",
+    )
     args = parser.parse_args()
+
+    if args.detect_scheme:
+        detected = detect_profile_scheme(args.profile_dir, palettes_path=args.palettes)
+        if detected is None:
+            raise SystemExit(1)
+        pname, mode, scheme_name = detected
+        print(f"{pname} {mode} {scheme_name}")
+        return
+
+    if not args.mode:
+        parser.error("--mode is required unless --detect-scheme is passed")
+
+    if args.print_scheme:
+        scheme_name, _app, _icon = load_mode_settings(
+            args.mode,
+            palette=args.palette,
+            tokens_path=args.tokens,
+            palettes_path=args.palettes,
+        )
+        print(scheme_name)
+        return
 
     if args.check_needed:
         synced = is_profile_synced(

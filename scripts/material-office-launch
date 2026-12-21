@@ -17,6 +17,8 @@ FLATPAK_APP_ID="org.libreoffice.LibreOffice"
 MODE=""
 PALETTE=""
 RUNTIME=""
+EXPLICIT_MODE=0
+EXPLICIT_PALETTE=0
 DO_SYNC=1
 DO_RIBBON=1
 PRINT_ENV=0
@@ -33,6 +35,7 @@ fi
 CONFIG_FILE="$REAL_XDG_CONFIG_HOME/material-office/mode"
 PALETTE_FILE="$REAL_XDG_CONFIG_HOME/material-office/palette"
 RUNTIME_FILE="$REAL_XDG_CONFIG_HOME/material-office/runtime"
+LAST_SYNCED_FILE="$REAL_XDG_CONFIG_HOME/material-office/last-synced-scheme"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/material-office"
 
 is_spanish() {
@@ -124,14 +127,17 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --light)
       MODE="light"
+      EXPLICIT_MODE=1
       shift
       ;;
     --dark)
       MODE="dark"
+      EXPLICIT_MODE=1
       shift
       ;;
     --auto)
       MODE="auto"
+      EXPLICIT_MODE=1
       shift
       ;;
     --palette)
@@ -144,10 +150,12 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       PALETTE="$2"
+      EXPLICIT_PALETTE=1
       shift 2
       ;;
     --palette=*)
       PALETTE="${1#*=}"
+      EXPLICIT_PALETTE=1
       shift
       ;;
     --runtime)
@@ -213,16 +221,16 @@ if [[ -z "$MODE" ]]; then
 fi
 
 if [[ "$MODE" == "auto" ]]; then
+  GNOME_AUTO_MODE="light"
   if command -v gsettings >/dev/null 2>&1; then
     SCHEME="$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)"
     if [[ "$SCHEME" == *"prefer-dark"* ]]; then
-      MODE="dark"
-    else
-      MODE="light"
+      GNOME_AUTO_MODE="dark"
     fi
-  else
-    MODE="light"
   fi
+  MODE="$GNOME_AUTO_MODE"
+else
+  GNOME_AUTO_MODE=""
 fi
 
 if [[ -z "$PALETTE" && -f "$PALETTE_FILE" ]]; then
@@ -283,6 +291,46 @@ if [[ "$RUNTIME" == "auto" ]]; then
   fi
 fi
 
+if [[ "$RUNTIME" == "flatpak" ]]; then
+  LO_PROFILE_DIR="$HOME/.var/app/$FLATPAK_APP_ID/config/libreoffice/4"
+else
+  LO_PROFILE_DIR="$REAL_XDG_CONFIG_HOME/libreoffice/4"
+fi
+
+SYNC_SCRIPT="$DATA_DIR/sync_profile.py"
+PALETTES_ARGS=()
+if [[ -f "$DATA_DIR/palettes.json" ]]; then
+  PALETTES_ARGS+=(--palettes "$DATA_DIR/palettes.json")
+fi
+
+# 2-way sync: respect if the user changed Appearance inside LibreOffice
+if [[ "$DO_SYNC" -eq 1 && -f "$SYNC_SCRIPT" ]] && { [[ "$EXPLICIT_PALETTE" -eq 0 ]] || [[ "$EXPLICIT_MODE" -eq 0 ]]; }; then
+  if command -v python3 >/dev/null 2>&1; then
+    DETECTED="$(python3 "$SYNC_SCRIPT" --detect-scheme --profile-dir "$LO_PROFILE_DIR" "${PALETTES_ARGS[@]}" 2>/dev/null || true)"
+    if [[ -n "$DETECTED" ]]; then
+      read -r DET_PALETTE DET_MODE DET_SCHEME <<< "$DETECTED"
+      LAST_SYNCED=""
+      if [[ -f "$LAST_SYNCED_FILE" ]]; then
+        LAST_SYNCED="$(tr -d '\r\n' < "$LAST_SYNCED_FILE")"
+      fi
+      if [[ -n "${DET_SCHEME:-}" && "$DET_SCHEME" != "$LAST_SYNCED" ]]; then
+        if [[ "$EXPLICIT_PALETTE" -eq 0 && -n "${DET_PALETTE:-}" ]]; then
+          PALETTE="$DET_PALETTE"
+          mkdir -p "$(dirname "$PALETTE_FILE")"
+          printf '%s\n' "$PALETTE" > "$PALETTE_FILE"
+        fi
+        if [[ "$EXPLICIT_MODE" -eq 0 && -n "${DET_MODE:-}" ]]; then
+          MODE="$DET_MODE"
+          if [[ -n "$GNOME_AUTO_MODE" && "$DET_MODE" != "$GNOME_AUTO_MODE" ]]; then
+            mkdir -p "$(dirname "$CONFIG_FILE")"
+            printf '%s\n' "$MODE" > "$CONFIG_FILE"
+          fi
+        fi
+      fi
+    fi
+  fi
+fi
+
 if [[ "$MODE" == "dark" ]]; then
   MODE_TITLE="Dark"
   PREFER_DARK=1
@@ -299,20 +347,13 @@ case "$PALETTE" in
   graphite) GTK_THEME_NAME="MaterialOffice-MD3-Graphite-${MODE_TITLE}" ;;
 esac
 
-if [[ "$RUNTIME" == "flatpak" ]]; then
-  LO_PROFILE_DIR="$HOME/.var/app/$FLATPAK_APP_ID/config/libreoffice/4"
-else
-  LO_PROFILE_DIR="$REAL_XDG_CONFIG_HOME/libreoffice/4"
-fi
-
 # Auto-sync LibreOffice internal ColorScheme / Appearance / SymbolStyle
 SYNC_EXECUTED=0
-SYNC_SCRIPT="$DATA_DIR/sync_profile.py"
 if [[ "$DO_SYNC" -eq 1 && -f "$SYNC_SCRIPT" ]]; then
   if command -v python3 >/dev/null 2>&1; then
     SYNC_ARGS=(--mode "$MODE" --palette "$PALETTE" --profile-dir "$LO_PROFILE_DIR")
-    if [[ -f "$DATA_DIR/palettes.json" ]]; then
-      SYNC_ARGS+=(--palettes "$DATA_DIR/palettes.json")
+    if [[ ${#PALETTES_ARGS[@]} -gt 0 ]]; then
+      SYNC_ARGS+=("${PALETTES_ARGS[@]}")
     fi
     if [[ -f "$DATA_DIR/tokens.json" ]]; then
       SYNC_ARGS+=(--tokens "$DATA_DIR/tokens.json")
@@ -352,6 +393,11 @@ if [[ "$DO_SYNC" -eq 1 && -f "$SYNC_SCRIPT" ]]; then
     if [[ "$LO_RUNNING" -eq 0 ]]; then
       python3 "$SYNC_SCRIPT" "${SYNC_ARGS[@]}"
       SYNC_EXECUTED=1
+      NEW_SCHEME="$(python3 "$SYNC_SCRIPT" "${SYNC_ARGS[@]}" --print-scheme 2>/dev/null || true)"
+      if [[ -n "$NEW_SCHEME" ]]; then
+        mkdir -p "$(dirname "$LAST_SYNCED_FILE")"
+        printf '%s\n' "$NEW_SCHEME" > "$LAST_SYNCED_FILE"
+      fi
     fi
   fi
 fi
