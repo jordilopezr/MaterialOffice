@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MaterialOffice — Material Design 3 for LibreOffice</title>
+  <meta name="description" content="MaterialOffice brings a Material Design 3 look (Light &amp; Dark) and Office-style Ribbon ergonomics to LibreOffice. Free and open source (MIT).">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0B57D0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://materialoffice.jordilopezr.com/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MaterialOffice — Material Design 3 for LibreOffice">
+  <meta property="og:description" content="Material Design 3 color schemes (Light &amp; Dark) and Office-style Ribbon ergonomics for LibreOffice.">
+  <meta property="og:url" content="https://materialoffice.jordilopezr.com/">
+  <meta property="og:image" content="https://materialoffice.jordilopezr.com/screenshots/writer-light-home.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top" aria-label="MaterialOffice home">
+        <img src="favicon.svg" alt="" width="32" height="32">
+        <span>MaterialOffice</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/jordilopezr/MaterialOffice">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="wrap">
+        <p class="chip">v0.5.0 · MIT · LibreOffice 25.2+</p>
+        <h1>Material Design 3 for LibreOffice</h1>
+        <p class="lead">Light and Dark MD3 color schemes, a floating rounded Ribbon and Office-style command groups for Writer, Calc, Impress and Draw. No fork, no root, nothing touched outside LibreOffice.</p>
+        <div class="actions">
+          <a class="btn btn-filled" href="https://extensions.libreoffice.org/en/extensions/show/99911">Get it on LibreOffice Extensions</a>
+          <a class="btn btn-tonal" href="https://github.com/jordilopezr/MaterialOffice/releases/latest">GitHub Releases</a>
+        </div>
+        <figure class="hero-shot">
+          <img src="screenshots/writer-light-home.png" alt="LibreOffice Writer with the MaterialOffice Light theme and the Home ribbon" width="1024" height="210">
+        </figure>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="wrap">
+        <h2>What you get</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>MD3 Light &amp; Dark</h3>
+            <p>Two color schemes built from one set of design tokens: Google Blue <code>#0B57D0</code> in Light and <code>#A8C7FA</code> in Dark, with WCAG AAA contrast on selected Calc headers.</p>
+          </article>
+          <article class="card">
+            <h3>Cross-platform extension</h3>
+            <p>The <code>.oxt</code> adds both schemes under <em>Tools › Options › Appearance</em> and turns on the Tabbed interface. Works on Linux, Windows and macOS.</p>
+          </article>
+          <article class="card">
+            <h3>Office-style Ribbon</h3>
+            <p>On Linux, the full installer reorganizes the Home and Layout tabs: Borders next to Shading, AutoSum and Freeze Panes in Calc, Present without overflow in Impress.</p>
+          </article>
+          <article class="card">
+            <h3>Rounded GTK3 look</h3>
+            <p>Pill tabs, a floating Ribbon card, soft inputs and slim scrollbars, loaded in an isolated profile so other GNOME apps stay untouched.</p>
+          </article>
+          <article class="card">
+            <h3>Follows your system</h3>
+            <p>The <code>material-office</code> launcher follows GNOME's Light/Dark preference, or takes <code>--light</code>, <code>--dark</code> and <code>--auto</code>.</p>
+          </article>
+          <article class="card">
+            <h3>Fully reversible</h3>
+            <p><code>uninstall.sh</code> removes everything and restores your original launchers. A one-time backup of your profile settings is kept.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots" class="section alt">
+      <div class="wrap">
+        <h2>Screenshots</h2>
+        <div class="shots">
+          <figure>
+            <img src="screenshots/writer-light-home.png" alt="Writer, Light theme, Home tab" width="1024" height="210" loading="lazy">
+            <figcaption>Writer · Light · Home</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/calc-dark-home.png" alt="Calc, Dark theme, Home tab" width="1024" height="210" loading="lazy">
+            <figcaption>Calc · Dark · Home</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/impress-dark-home.png" alt="Impress, Dark theme, Home tab" width="1024" height="210" loading="lazy">
+            <figcaption>Impress · Dark · Home</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/draw-dark-home.png" alt="Draw, Dark theme, Home tab" width="1024" height="210" loading="lazy">
+            <figcaption>Draw · Dark · Home</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="section">
+      <div class="wrap">
+        <h2>Install</h2>
+        <p class="muted">Close LibreOffice before installing.</p>
+        <div class="grid two">
+          <article class="card">
+            <h3>Color schemes · any OS</h3>
+            <ol>
+              <li>Download <strong>MaterialOffice MD3 (Light &amp; Dark)</strong> from <a href="https://extensions.libreoffice.org/en/extensions/show/99911">LibreOffice Extensions</a> or <code>MaterialOffice-MD3-v0.5.0.oxt</code> from <a href="https://github.com/jordilopezr/MaterialOffice/releases/latest">GitHub Releases</a>.</li>
+              <li>Open the file with LibreOffice, or run <code>unopkg add MaterialOffice-MD3-v0.5.0.oxt</code>.</li>
+              <li>Restart LibreOffice and pick <em>MaterialOffice MD3 Light</em> or <em>Dark</em> in <em>Tools › Options › LibreOffice › Appearance</em>.</li>
+            </ol>
+          </article>
+          <article class="card">
+            <h3>Full experience · Linux (GTK3)</h3>
+            <p>Adds the GTK3 theme, the Office-style Ribbon, the rounded icon set and the launcher. Icons and Ribbon files are generated locally from your own LibreOffice install.</p>
+            <pre><code>curl -fsSL https://raw.githubusercontent.com/jordilopezr/MaterialOffice/main/scripts/quick-install.sh | bash</code></pre>
+            <p>Or clone the repo and run <code>./install.sh</code> (try <code>--dry-run</code> first). Then launch with <code>material-office --writer</code>.</p>
+          </article>
+        </div>
+        <p class="muted small">Requirements: LibreOffice 25.2+. The Linux installer also needs GTK 3.24+ and Python 3.10+. Remove everything with <code>./uninstall.sh</code>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>MaterialOffice is free software under the <a href="https://github.com/jordilopezr/MaterialOffice/blob/main/LICENSE">MIT License</a>. Not affiliated with The Document Foundation or Google.</p>
+      <p>
+        <a href="https://github.com/jordilopezr/MaterialOffice">Source</a> ·
+        <a href="https://github.com/jordilopezr/MaterialOffice/blob/main/CHANGELOG.md">Changelog</a> ·
+        <a href="https://github.com/jordilopezr/MaterialOffice/issues">Report an issue</a> ·
+        <a href="https://github.com/jordilopezr">Jordi López</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
