@@ -309,13 +309,7 @@ fi
 SYNC_EXECUTED=0
 SYNC_SCRIPT="$DATA_DIR/sync_profile.py"
 if [[ "$DO_SYNC" -eq 1 && -f "$SYNC_SCRIPT" ]]; then
-  LO_RUNNING=0
-  if [[ "${MATERIALOFFICE_SKIP_PGREP:-0}" != "1" ]]; then
-    if pgrep -x soffice.bin >/dev/null 2>&1; then
-      LO_RUNNING=1
-    fi
-  fi
-  if [[ "$LO_RUNNING" -eq 0 ]]; then
+  if command -v python3 >/dev/null 2>&1; then
     SYNC_ARGS=(--mode "$MODE" --palette "$PALETTE" --profile-dir "$LO_PROFILE_DIR")
     if [[ -f "$DATA_DIR/palettes.json" ]]; then
       SYNC_ARGS+=(--palettes "$DATA_DIR/palettes.json")
@@ -323,7 +317,39 @@ if [[ "$DO_SYNC" -eq 1 && -f "$SYNC_SCRIPT" ]]; then
     if [[ -f "$DATA_DIR/tokens.json" ]]; then
       SYNC_ARGS+=(--tokens "$DATA_DIR/tokens.json")
     fi
-    if command -v python3 >/dev/null 2>&1; then
+
+    LO_RUNNING=0
+    if [[ "${MATERIALOFFICE_FORCE_LO_RUNNING:-0}" == "1" ]]; then
+      LO_RUNNING=1
+    elif [[ "${MATERIALOFFICE_SKIP_PGREP:-0}" != "1" ]]; then
+      if pgrep -x soffice.bin >/dev/null 2>&1; then
+        LO_RUNNING=1
+      fi
+    fi
+
+    if [[ "$LO_RUNNING" -eq 1 ]]; then
+      if ! python3 "$SYNC_SCRIPT" "${SYNC_ARGS[@]}" --check-needed; then
+        WAIT_RETRIES="${MATERIALOFFICE_SYNC_WAIT_RETRIES:-8}"
+        attempt=0
+        while [[ "$attempt" -lt "$WAIT_RETRIES" ]]; do
+          sleep 0.25
+          attempt=$((attempt + 1))
+          if [[ "${MATERIALOFFICE_FORCE_LO_RUNNING:-0}" != "1" ]] && ! pgrep -x soffice.bin >/dev/null 2>&1; then
+            LO_RUNNING=0
+            break
+          fi
+        done
+        if [[ "$LO_RUNNING" -eq 1 ]]; then
+          if is_spanish; then
+            echo "Aviso: LibreOffice ya está en ejecución. Cierra todas las ventanas de LibreOffice para aplicar la paleta '${PALETTE}' (${MODE}) al lienzo y los colores internos." >&2
+          else
+            echo "Warning: LibreOffice is already running. Close all LibreOffice windows to apply palette '${PALETTE}' (${MODE}) to the document canvas and internal color scheme." >&2
+          fi
+        fi
+      fi
+    fi
+
+    if [[ "$LO_RUNNING" -eq 0 ]]; then
       python3 "$SYNC_SCRIPT" "${SYNC_ARGS[@]}"
       SYNC_EXECUTED=1
     fi

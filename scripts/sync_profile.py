@@ -160,6 +160,48 @@ def upsert_item(root: ET.Element, oor_path: str, prop_name: str, value: str) -> 
         root.append(make_item(oor_path, prop_name, value))
 
 
+def _read_current_props(reg_path: Path) -> dict[tuple[str, str], str]:
+    if not reg_path.is_file():
+        return {}
+    try:
+        root = ET.parse(reg_path).getroot()
+    except Exception:
+        return {}
+    path_attr = f"{{{OOR_NS}}}path"
+    name_attr = f"{{{OOR_NS}}}name"
+    props: dict[tuple[str, str], str] = {}
+    for child in root:
+        if child.tag != "item":
+            continue
+        p = child.get(path_attr, "")
+        for sub in child:
+            if sub.tag == "prop":
+                val = sub.find("value")
+                props[(p, sub.get(name_attr, ""))] = val.text if val is not None and val.text is not None else ""
+    return props
+
+
+def is_profile_synced(
+    mode: str,
+    profile_dir: Path,
+    tokens_path: Path | None,
+    palette: str = "blue",
+    palettes_path: Path | None = None,
+) -> bool:
+    reg_path = profile_dir / "user" / "registrymodifications.xcu"
+    scheme_name, appearance_code, icon_style = load_mode_settings(
+        mode, palette=palette, tokens_path=tokens_path, palettes_path=palettes_path
+    )
+    expected = {
+        ("/org.openoffice.Office.UI/ColorScheme", "CurrentColorScheme"): scheme_name,
+        ("/org.openoffice.Office.Common/Appearance", "LibreOfficeTheme"): "1",
+        ("/org.openoffice.Office.Common/Appearance", "ApplicationAppearance"): appearance_code,
+        ("/org.openoffice.Office.Common/Misc", "SymbolStyle"): icon_style,
+    }
+    current = _read_current_props(reg_path)
+    return all(current.get(k) == v for k, v in expected.items())
+
+
 def sync_profile(
     mode: str,
     profile_dir: Path,
@@ -240,7 +282,22 @@ def main() -> None:
     parser.add_argument("--profile-dir", type=Path, default=default_profile_dir())
     parser.add_argument("--tokens", type=Path, default=None)
     parser.add_argument("--palettes", type=Path, default=None)
+    parser.add_argument(
+        "--check-needed",
+        action="store_true",
+        help="Exit 0 if profile already matches mode/palette, 2 if update is needed",
+    )
     args = parser.parse_args()
+
+    if args.check_needed:
+        synced = is_profile_synced(
+            args.mode,
+            args.profile_dir,
+            args.tokens,
+            palette=args.palette,
+            palettes_path=args.palettes,
+        )
+        raise SystemExit(0 if synced else 2)
 
     sync_profile(args.mode, args.profile_dir, args.tokens, palette=args.palette, palettes_path=args.palettes)
 

@@ -853,6 +853,58 @@ def verify_profile_sync() -> None:
                 pal_props.get(("/org.openoffice.Office.UI/ColorScheme", "CurrentColorScheme")) == exp_scheme,
                 str(pal_props),
             )
+
+        # 6. Verify --check-needed and active-instance warning on palette/mode mismatch
+        chk_same = subprocess.run(
+            [
+                sys.executable, str(sync_script),
+                "--mode", "light", "--palette", "teal",
+                "--profile-dir", str(home_dir / ".config" / "libreoffice" / "4"),
+                "--palettes", str(data_dir / "palettes.json"),
+                "--check-needed",
+            ],
+            capture_output=True, text=True,
+        )
+        check("sync_profile.py --check-needed returns 0 when synced", chk_same.returncode == 0, chk_same.stderr.strip())
+
+        chk_diff = subprocess.run(
+            [
+                sys.executable, str(sync_script),
+                "--mode", "dark", "--palette", "green",
+                "--profile-dir", str(home_dir / ".config" / "libreoffice" / "4"),
+                "--palettes", str(data_dir / "palettes.json"),
+                "--check-needed",
+            ],
+            capture_output=True, text=True,
+        )
+        check("sync_profile.py --check-needed returns 2 when stale", chk_diff.returncode == 2, f"rc={chk_diff.returncode}")
+
+        warn_env = l_env.copy()
+        warn_env["MATERIALOFFICE_FORCE_LO_RUNNING"] = "1"
+        warn_env["MATERIALOFFICE_SYNC_WAIT_RETRIES"] = "0"
+        warn_env["LC_ALL"] = "es_ES.UTF-8"
+        r_warn = subprocess.run(
+            [str(DIST_DIR / "bin" / "material-office"), "--palette", "green", "--dark", "--print-env"],
+            capture_output=True, text=True, env=warn_env,
+        )
+        parsed_warn = dict(line.split("=", 1) for line in r_warn.stdout.strip().splitlines() if "=" in line)
+        check(
+            "material-office warns when LibreOffice is running and palette differs",
+            r_warn.returncode == 0
+            and parsed_warn.get("SYNC_EXECUTED") == "0"
+            and "Aviso:" in r_warn.stderr,
+            f"stdout={r_warn.stdout} stderr={r_warn.stderr}",
+        )
+
+        r_nowarn = subprocess.run(
+            [str(DIST_DIR / "bin" / "material-office"), "--palette", "teal", "--light", "--print-env"],
+            capture_output=True, text=True, env=warn_env,
+        )
+        check(
+            "material-office stays silent when LibreOffice is running and palette matches",
+            r_nowarn.returncode == 0 and "Aviso:" not in r_nowarn.stderr and "Warning:" not in r_nowarn.stderr,
+            f"stderr={r_nowarn.stderr}",
+        )
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
