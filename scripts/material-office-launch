@@ -14,6 +14,7 @@ set -euo pipefail
 #   other GNOME application.
 
 FLATPAK_APP_ID="org.libreoffice.LibreOffice"
+ORIG_XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-}"
 MODE=""
 PALETTE=""
 RUNTIME=""
@@ -497,5 +498,61 @@ LO_BIN="$(resolve_lo_bin)" || {
   fi
   exit 1
 }
+
+# Check for soffice wrapper debug flags that require going through program/soffice
+HAS_DEBUG_FLAG=0
+for arg in "${LO_ARGS[@]}"; do
+  case "$arg" in
+    --backtrace|--strace|--valgrind|--record)
+      HAS_DEBUG_FLAG=1
+      break
+      ;;
+  esac
+done
+
+SOFFICE_BIN=""
+if [[ "$HAS_DEBUG_FLAG" -eq 0 ]]; then
+  if [[ -n "${MATERIALOFFICE_SOFFICE_BIN:-}" && -x "${MATERIALOFFICE_SOFFICE_BIN}" ]]; then
+    SOFFICE_BIN="$MATERIALOFFICE_SOFFICE_BIN"
+  else
+    LO_REAL="$(readlink -f "$LO_BIN" 2>/dev/null || printf '%s' "$LO_BIN")"
+    CANDIDATE_BIN="$(dirname "$LO_REAL")/soffice.bin"
+    if [[ -x "$CANDIDATE_BIN" ]]; then
+      SOFFICE_BIN="$CANDIDATE_BIN"
+    fi
+  fi
+fi
+
+if [[ -n "$SOFFICE_BIN" ]]; then
+  export SAL_ENABLE_FILE_LOCKING=1
+  SOFFICE_DIR="$(dirname "$SOFFICE_BIN")"
+  if [[ -e "$SOFFICE_DIR/ooenv" ]]; then
+    # shellcheck source=/dev/null
+    . "$SOFFICE_DIR/ooenv"
+  fi
+  rc=0
+  "$SOFFICE_BIN" "${LO_ENV_ARGS[@]}" "${LO_ARGS[@]}" || rc=$?
+  RESTART_COUNT="${MATERIALOFFICE_RESTART_COUNT:-0}"
+  if [[ ( "$rc" -eq 81 || "$rc" -eq 79 ) && "$RESTART_COUNT" -lt 5 ]]; then
+    if [[ -n "$ORIG_XDG_CONFIG_HOME" ]]; then
+      export XDG_CONFIG_HOME="$ORIG_XDG_CONFIG_HOME"
+    else
+      unset XDG_CONFIG_HOME
+    fi
+    export MATERIALOFFICE_RESTART_COUNT="$((RESTART_COUNT + 1))"
+    REEXEC_ARGS=(--runtime "$RUNTIME")
+    if [[ "$DO_RIBBON" -eq 0 ]]; then
+      REEXEC_ARGS+=(--no-ribbon)
+    fi
+    if [[ "$DO_SYNC" -eq 0 ]]; then
+      REEXEC_ARGS+=(--no-sync)
+    fi
+    # Deliberately omit initial --palette/--light/--dark so 2-way sync adopts
+    # the new Appearance scheme chosen inside LibreOffice before restarting.
+    REEXEC_ARGS+=(-- "${LO_ARGS[@]}")
+    exec "$0" "${REEXEC_ARGS[@]}"
+  fi
+  exit "$rc"
+fi
 
 exec "$LO_BIN" "${LO_ENV_ARGS[@]}" "${LO_ARGS[@]}"

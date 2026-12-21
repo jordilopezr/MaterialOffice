@@ -988,6 +988,67 @@ def verify_profile_sync() -> None:
             r_nowarn.returncode == 0 and "Aviso:" not in r_nowarn.stderr and "Warning:" not in r_nowarn.stderr,
             f"stderr={r_nowarn.stderr}",
         )
+
+        # 7. Verify LibreOffice in-app Restart Now (exit code 81) reloads GTK3 theme, XDG_CONFIG_HOME & icons
+        restart_out = tmp_dir / "restart_result.json"
+        mock_soffice = tmp_dir / "mock_soffice.bin"
+        mock_soffice.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, os, sys, xml.etree.ElementTree as ET\n"
+            "from pathlib import Path\n"
+            "reg = Path(os.environ['HOME']) / '.config' / 'libreoffice' / '4' / 'user' / 'registrymodifications.xcu'\n"
+            "count = int(os.environ.get('MATERIALOFFICE_RESTART_COUNT', '0'))\n"
+            "if count == 0:\n"
+            "    assert os.environ.get('GTK_THEME') == 'MaterialOffice-MD3-Teal-Dark', os.environ.get('GTK_THEME')\n"
+            "    reg.write_text(reg.read_text(encoding='utf-8').replace('MaterialOffice MD3 Teal Dark', 'MaterialOffice MD3 Violet Dark'), encoding='utf-8')\n"
+            "    sys.exit(81)\n"
+            "root = ET.parse(reg).getroot()\n"
+            "ns = '{http://openoffice.org/2001/registry}'\n"
+            "sym = ''\n"
+            "scheme = ''\n"
+            "for item in root:\n"
+            "    p = item.get(ns + 'path', '')\n"
+            "    for sub in item:\n"
+            "        if sub.get(ns + 'name') == 'SymbolStyle':\n"
+            "            sym = sub.find('value').text\n"
+            "        if sub.get(ns + 'name') == 'CurrentColorScheme':\n"
+            "            scheme = sub.find('value').text\n"
+            "Path(os.environ['RESTART_RESULT_PATH']).write_text(json.dumps({\n"
+            "    'count': count,\n"
+            "    'gtk_theme': os.environ.get('GTK_THEME', ''),\n"
+            "    'xdg_config_home': os.environ.get('XDG_CONFIG_HOME', ''),\n"
+            "    'symbol_style': sym,\n"
+            "    'scheme': scheme,\n"
+            "    'args': sys.argv[1:],\n"
+            "}), encoding='utf-8')\n"
+            "sys.exit(0)\n",
+            encoding="utf-8",
+        )
+        os.chmod(mock_soffice, 0o755)
+        r_env = l_env.copy()
+        r_env["MATERIALOFFICE_SOFFICE_BIN"] = str(mock_soffice)
+        r_env["RESTART_RESULT_PATH"] = str(restart_out)
+        r_env.pop("MATERIALOFFICE_RESTART_COUNT", None)
+        restart_res = subprocess.run(
+            [str(DIST_DIR / "bin" / "material-office"), "--palette", "teal", "--dark", "--no-ribbon", "--calc"],
+            capture_output=True, text=True, env=r_env,
+        )
+        check(
+            "material-office intercepts exit 81 (Restart Now) and exits 0 after relaunch",
+            restart_res.returncode == 0 and restart_out.is_file(),
+            f"rc={restart_res.returncode} stderr={restart_res.stderr}",
+        )
+        rdata = json.loads(restart_out.read_text(encoding="utf-8"))
+        check(
+            "Restart Now reloads Violet Dark GTK_THEME, xdg-violet-dark & violet SVG icons",
+            rdata["count"] == 1
+            and rdata["gtk_theme"] == "MaterialOffice-MD3-Violet-Dark"
+            and rdata["xdg_config_home"].endswith("/xdg-violet-dark")
+            and rdata["symbol_style"] == "materialoffice_md3_violet_dark_svg"
+            and rdata["scheme"] == "MaterialOffice MD3 Violet Dark"
+            and rdata["args"] == ["--calc"],
+            str(rdata),
+        )
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
