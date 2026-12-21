@@ -1,0 +1,13 @@
+{
+  // Landing site for materialoffice.jordilopezr.com, served as a static-assets Worker.
+  // Deployed by Cloudflare Workers Builds on every push to main.
+  "name": "materialoffice-web",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./docs"
+  },
+  "routes": [
+    { "pattern": "materialoffice.jordilopezr.com", "custom_domain": true }
+  ],
+  "workers_dev": false
+}
