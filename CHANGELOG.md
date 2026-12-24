@@ -3,14 +3,16 @@
 Todos los cambios relevantes de **MaterialOffice** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
 
-## [0.6.0] - Unreleased
+## [0.6.0] - 2026-12-23
 
 ### Añadido
 - **5 paletas dinámicas Material Design 3** en `tokens/`: `blue` (Google Blue, predeterminada), `teal`, `violet`, `green` y `graphite`, todas con variantes Light y Dark verificadas con contraste WCAG >= 4.5:1 (`scripts/palettes.py`).
 - **10 esquemas de color integrados** en `MaterialOffice-MD3.oxt` (5 paletas × Claro/Oscuro), manteniendo `MaterialOffice MD3 Light/Dark` como nombres retrocompatibles para `blue`.
+- **10 iconsets SVG coordinados** (`5 paletas × Claro/Oscuro`, 127 comandos × 3 tamaños) empaquetados localmente en `MaterialOffice-MD3-Icons.oxt`, con `icon_style` propio por paleta para que los iconos cambien siempre con el color elegido.
+- **Sincronización bidireccional (*2-way sync*)** en `scripts/sync_profile.py` (`--detect-scheme`, `--print-scheme`, `--check-needed`) y `material-office` (`last-synced-scheme`): respeta cualquier cambio realizado en *Herramientas > Opciones > LibreOffice > Apariencia*.
+- **Recarga automática al pulsar «Reiniciar ahora» (`exit 81`/`79`):** `material-office` ejecuta `soffice.bin` directamente en instalaciones nativas para interceptar el reinicio interno y recargar GTK3, `XDG_CONFIG_HOME` e iconos SVG con la nueva paleta.
+- **Espera segura al cierre y aviso multi-ventana:** espera hasta 2 s si `soffice.bin` está cerrándose antes de omitir el sync e imprime un aviso bilingüe (EN/ES) si otra ventana de LibreOffice sigue abierta.
 - **Cambio de paleta en tiempo de ejecución** mediante `--palette blue|teal|violet|green|graphite` y `--list-palettes` en `material-office` y `install.sh` (aislando los overrides CSS en `overrides/<paleta>/<modo>.css` y `xdg-<paleta>-<modo>`).
-- **Acentos SVG coordinados:** `scripts/build.py --palette <nombre>` tiñe los 127 iconos MD3 Rounded con el color de acento de la paleta seleccionada.
-- **Soporte `--palette` / `--palettes` en `scripts/sync_profile.py`** y manifiesto `dist/share/palettes.json`.
 - **Localización (i18n):**
   - Se omiten los `tooltip-text` fijos en inglés en los botones `mo_*` de `notebookbar.ui` para que LibreOffice traduzca automáticamente todos los comandos a **100+ idiomas**.
   - Diccionario `i18n/labels.json` + helper `scripts/i18n.py` para los **12 títulos de grupo nuevos de la Ribbon** en 6 idiomas (`en`, `es`, `pt`, `fr`, `de`, `it`), con detección automática desde `ooLocale` en `registrymodifications.xcu` o variables `LC_*`/`LANG` (`--lang auto|en|es|pt|fr|de|it`).
@@ -19,6 +21,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [
   - Detección automática en `scripts/lo_paths.py` y flag `--runtime auto|native|flatpak` en `build.py`, `setup_lo_share.py`, `install.sh` y `material-office`.
   - Shadow `BRAND_SHARE_SUBDIR` específico para Flatpak (`lo-share-flatpak` apuntando a `/app/libreoffice/share/...`).
   - Overrides de permisos persistentes (`xdg-data/themes:ro`, `xdg-data/material-office:ro`), instalación/desinstalación de `.oxt` vía `flatpak run --command=/app/libreoffice/program/unopkg`, CSS GTK3 dentro del perfil de la app Flatpak y limpieza limpia en `uninstall.sh`.
+- **Galería de las 10 capturas Light y Dark** de todas las paletas MD3 en `docs/screenshots/`, `README.md` y `README.es.md`.
 
 ## [0.5.0] - 2026-12-19
 
